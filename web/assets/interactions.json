@@ -1,0 +1,6 @@
+{
+  "wave": {"label":"打招呼", "symbol":"wave", "text":"向大家揮了揮手：你好！", "targeted":"向「{name}」揮了揮手：你好！"},
+  "cheers": {"label":"乾杯", "symbol":"cheers", "text":"舉杯：祝大家有一場好局！", "targeted":"向「{name}」舉杯：祝你有一場好局！"},
+  "clap": {"label":"鼓掌", "symbol":"clap", "text":"為這一桌的好對手鼓掌！", "targeted":"為「{name}」鼓掌：猜得漂亮！"},
+  "think": {"label":"思考中", "symbol":"think", "text":"正在沉思：下一個數字會是什麼呢？", "targeted":"看向「{name}」陷入沉思：讓我想想你的數字。"}
+}

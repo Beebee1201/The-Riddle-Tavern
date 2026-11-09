@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>BC CLUB・像素大廳風格試玩</title>
+  <link rel="stylesheet" href="demo.css">
+</head>
+<body data-theme="town" data-font="cubic">
+  <header class="demo-bar">
+    <div class="demo-brand"><span class="demo-dot"></span><b>STYLE LAB</b><span>像素大廳提案</span></div>
+    <nav class="theme-switch" aria-label="切換風格">
+      <button data-theme="town" aria-pressed="true">01 像素小鎮</button>
+      <button data-theme="rpg" aria-pressed="false">02 冒險者酒館</button>
+      <button data-theme="arcade" aria-pressed="false">03 霓虹街機</button>
+    </nav>
+    <label class="font-picker">中文字體 <select id="font-select"><option value="cubic">俐方體 11 號</option><option value="boutique">精品點陣體 9×9</option></select></label>
+  </header>
+
+  <div class="world">
+    <div class="game-shell">
+      <header class="game-nav"><a class="logo" href="#"><span class="logo-pixel">B</span> BC CLUB <small>猜數字俱樂部</small></a><span class="connection"><i></i> DEMO 世界・12 位玩家</span></header>
+      <main>
+        <section class="hero pixel-box" aria-labelledby="hero-title">
+          <canvas id="landscape" width="640" height="180" aria-hidden="true"></canvas>
+          <div class="hero-copy"><span class="eyebrow" id="hero-label">WELCOME TO OUR LITTLE TOWN</span><h1 id="hero-title">下一場冒險，<br>從這裡集合。</h1><p id="hero-description">挑一個造型，找幾位朋友。<br>一起猜出今天的幸運數字。</p><button class="pixel-button primary" id="hero-create">＋ 建立我的房間</button></div>
+          <div class="scene-party" aria-hidden="true"><canvas class="avatar" data-avatar="1" width="64" height="64"></canvas><canvas class="avatar" data-avatar="0" width="64" height="64"></canvas><canvas class="avatar" data-avatar="2" width="64" height="64"></canvas></div>
+          <span class="scene-caption" id="scene-caption">GREENFIELD / 集合廣場</span>
+        </section>
+
+        <div class="content-grid">
+          <aside class="profile pixel-box">
+            <div class="section-label">PLAYER 01 <span class="tiny-tag">就是你</span></div>
+            <div class="portrait"><span class="portrait-spark">✦</span><canvas class="avatar" data-avatar="0" width="64" height="64" aria-label="我的像素角色"></canvas><span class="nameplate">小栗</span></div>
+            <h2>今天也來一場吧！</h2><p>G01 小隊 / 新手冒險者</p>
+            <button class="pixel-button" id="change-avatar">✦ 換個造型</button>
+            <div class="profile-note"><span>今日任務</span><p>和朋友完成一場猜數字</p><div class="progress"><i></i></div><small>0 / 1 場　獎勵：好心情 +1</small></div>
+          </aside>
+
+          <section class="rooms" aria-labelledby="rooms-title">
+            <div class="section-heading"><div><span class="eyebrow">LET’S PLAY TOGETHER</span><h2 id="rooms-title">房間佈告欄 <span>02</span></h2></div><button class="text-button" id="refresh">↻ 重新整理</button></div>
+            <div class="room-filters" role="group" aria-label="房間篩選"><button class="active" data-filter="all" aria-pressed="true">全部房間</button><button data-filter="waiting" aria-pressed="false">等待加入</button><button data-filter="playing" aria-pressed="false">遊戲進行中</button></div>
+            <div class="room-list">
+              <article class="room-card pixel-box" data-status="waiting"><div class="room-top"><span class="room-id">ROOM 001</span><span class="status waiting">● 等待加入</span></div><h3>新手友善，一起來猜！</h3><p>房主：小花　/　4 位數・不重複</p><div class="room-bottom"><div class="room-people"><canvas class="avatar" data-avatar="1" width="64" height="64" aria-label="房主小花"></canvas><span>1 / 4 人<small>還有 3 個空位</small></span></div><button class="pixel-button primary join-room" data-room="新手友善，一起來猜！">加入房間 →</button></div></article>
+              <article class="room-card pixel-box" data-status="playing"><div class="room-top"><span class="room-id">ROOM 002</span><span class="status playing">◆ 正在對戰</span></div><h3>今晚誰是猜數字之王</h3><p>房主：阿澤　/　4 位數・不重複</p><div class="room-bottom"><div class="room-people"><canvas class="avatar" data-avatar="2" width="64" height="64" aria-label="房主阿澤"></canvas><span>3 / 4 人<small>第 6 回合</small></span></div><button class="pixel-button" disabled>遊戲進行中</button></div></article>
+            </div>
+            <div class="notice"><span class="notice-icon">!</span><p><b>小鎮廣播</b><span id="notice-copy">第一次來嗎？先替自己換個造型，再到房間裡跟大家打聲招呼。</span></p></div>
+          </section>
+        </div>
+        <footer class="game-footer"><span>BC CLUB · 好朋友，好對手。</span><span>4 DIGITS / ENDLESS POSSIBILITIES</span></footer>
+      </main>
+    </div>
+  </div>
+  <footer class="demo-footer"><p><b>互動風格 Demo</b> · 房間與玩家皆為範例；可切換風格、字體，試試換裝與加入房間。</p><details><summary>使用素材與更多可套用的資源 ↗</summary><div class="resources"><p>本頁場景、Banner 與面板為程式繪製；角色沿用專案的 LPC 素材。</p><a href="https://github.com/ACh-K/Cubic-11" target="_blank" rel="noreferrer">俐方體 11 號・中文字體</a><a href="https://github.com/scott0107000/BoutiqueBitmap9x9" target="_blank" rel="noreferrer">精品點陣體 9×9・中文字體</a><a href="fonts/Cubic-OFL.txt">俐方體授權</a><a href="fonts/Boutique-OFL.txt">精品點陣體授權</a><a href="/credits.csv">本頁角色素材的作者與授權</a><p>其他候選素材（未打包進本 Demo）：</p><a href="https://kenney.nl/assets/ui-pack-pixel-adventure" target="_blank" rel="noreferrer">Kenney・像素按鈕與面板</a><a href="https://kenney.nl/assets/fantasy-ui-borders" target="_blank" rel="noreferrer">Kenney・奇幻邊框</a><a href="https://github.com/TakWolf/fusion-pixel-font" target="_blank" rel="noreferrer">縫合像素字體・另一款中文選擇</a></div></details></footer>
+  <dialog id="room-dialog" class="pixel-box"><form method="dialog"><button class="dialog-close" aria-label="關閉">×</button><span class="eyebrow">PARTY PREVIEW</span><h2 id="dialog-title">建立我的房間</h2><label id="room-name-label">房間名稱<input id="room-name" maxlength="24" value="小栗的快樂小隊"></label><p>等候大廳也會使用這個風格。</p><div class="preview-seats"><div><canvas class="avatar" data-avatar="0" width="64" height="64"></canvas><span>小栗 / 準備好了</span></div><div class="empty-seat"><span>＋</span><small>等待隊友</small></div><div class="empty-seat"><span>＋</span><small>等待隊友</small></div></div><p class="demo-hint">這是視覺預覽，沒有建立連線或更動遊戲資料。</p><button class="pixel-button primary">看起來不錯，返回大廳</button></form></dialog>
+  <div class="toast" id="toast" role="status" hidden></div>
+  <script type="module" src="demo.js"></script>
+</body>
+</html>

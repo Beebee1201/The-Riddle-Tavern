@@ -1,0 +1,42 @@
+{
+  "default": {"version": 2, "body": "male", "skin": "light", "face": "male", "hair": "plain", "hairColor": "brown", "shirt": "tshirt", "shirtColor": "teal", "bottom": "pants", "pantsColor": "navy", "shoes": "boots", "hat": "none", "hatColor": "cream"},
+  "options": {
+    "body": ["male", "female"],
+    "skin": ["light", "warm", "dark"],
+    "face": ["male", "female", "gaunt"],
+    "hair": ["plain", "bangs", "messy", "mohawk", "pixie", "bob", "pigtails", "pigtails_bangs", "bangslong", "long_straight", "curly_long", "curly_short", "half_up", "bangs_bun", "loose", "afro"],
+    "hairColor": ["brown", "black", "gold", "pink", "silver", "red", "purple", "blue"],
+    "shirt": ["tshirt", "longsleeve", "cardigan", "polo", "vneck", "buttoned", "scoop", "tank", "blouse", "robe", "dress"],
+    "shirtColor": ["teal", "blue", "red", "purple", "cream", "pink", "black", "gold"],
+    "bottom": ["pants", "shorts", "skirt"],
+    "pantsColor": ["navy", "brown", "gray", "black", "cream", "pink"],
+    "shoes": ["boots", "shoes"],
+    "hat": ["none", "headband", "tiara", "crown", "wizard", "pirate"],
+    "hatColor": ["cream", "gold", "black", "red", "blue", "purple", "pink", "teal"]
+  },
+  "labels": {"body": "角色身形", "skin": "膚色", "face": "臉型", "hair": "髮型", "hairColor": "髮色", "shirt": "上衣／套裝", "shirtColor": "服裝顏色", "bottom": "下身", "pantsColor": "下身顏色", "shoes": "鞋子", "hat": "頭飾", "hatColor": "頭飾顏色"},
+  "names": {"male": "標準", "female": "柔和", "gaunt": "瘦長", "plain": "俐落短髮", "bangs": "瀏海短髮", "messy": "微亂短髮", "mohawk": "龐克", "pixie": "精靈短髮", "bob": "鮑伯頭", "pigtails": "雙馬尾", "pigtails_bangs": "瀏海雙馬尾", "bangslong": "長瀏海", "long_straight": "柔順長髮", "curly_long": "長捲髮", "curly_short": "短捲髮", "half_up": "公主半束髮", "bangs_bun": "瀏海包頭", "loose": "披肩長髮", "afro": "蓬鬆捲髮", "tshirt": "短袖", "longsleeve": "長袖", "cardigan": "開襟外套", "polo": "Polo 衫", "vneck": "V 領", "buttoned": "排釦襯衣", "scoop": "圓領衫", "tank": "無袖上衣", "blouse": "寬袖襯衫", "robe": "長袍", "dress": "連身洋裝", "pants": "長褲", "shorts": "短褲", "skirt": "短裙", "boots": "短靴", "shoes": "休閒鞋", "none": "不佩戴", "headband": "髮帶", "tiara": "小皇冠", "crown": "王冠", "wizard": "巫師帽", "pirate": "海盜帽", "light": "淺膚", "warm": "暖膚", "dark": "深膚", "brown": "棕", "black": "黑", "gold": "金", "pink": "粉", "silver": "銀", "teal": "鼠尾草綠", "blue": "藍", "red": "磚紅", "purple": "紫", "cream": "米白", "navy": "深藍", "gray": "灰"},
+  "colors": {"light": "#edbe99", "warm": "#cb9268", "dark": "#8f6249", "brown": "#775037", "black": "#34383d", "gold": "#c8a15b", "pink": "#bc7786", "silver": "#bdc6bb", "teal": "#668f79", "blue": "#5b7d9b", "red": "#b36b58", "purple": "#8b739d", "cream": "#e7dbbb", "navy": "#475c6e", "gray": "#83877e"},
+  "groups": {
+    "appearance": {"label": "身形與臉型", "fields": ["body", "skin", "face"]},
+    "hair": {"label": "髮型", "fields": ["hair", "hairColor"]},
+    "clothes": {"label": "服飾", "fields": ["shirt", "shirtColor", "bottom", "pantsColor", "shoes"]},
+    "accessories": {"label": "配件", "fields": ["hat", "hatColor"]}
+  },
+  "colorFields": ["skin", "hairColor", "shirtColor", "pantsColor", "hatColor"],
+  "femaleOnlyShirts": ["blouse", "robe", "dress"],
+  "fullOutfits": {"robe": null, "dress": "dress-skirt"},
+  "layers": {
+    "body": {"male": "body", "female": "body-female"},
+    "face": {"male": "face-male", "female": "face-female", "gaunt": "face-gaunt"},
+    "hair": {"plain": "hair-plain", "bangs": "hair-bangs", "messy": "hair-messy", "mohawk": "hair-mohawk", "pixie": "hair-pixie", "bob": "hair-bob", "pigtails": "hair-pigtails", "pigtails_bangs": "hair-pigtails-bangs", "bangslong": "hair-bangslong", "long_straight": "hair-long-straight", "curly_long": "hair-curly-long", "curly_short": "hair-curly-short", "half_up": "hair-half-up", "bangs_bun": "hair-bangs-bun", "loose": "hair-loose", "afro": "hair-afro"},
+    "hairExtras": {"long_straight": ["hair-long-left", "hair-long-right"]},
+    "shirt": {
+      "male": {"tshirt": "shirt-tshirt", "longsleeve": "shirt-longsleeve", "cardigan": "shirt-cardigan", "polo": "shirt-male-polo", "vneck": "shirt-male-vneck", "buttoned": "shirt-male-buttoned", "scoop": "shirt-male-scoop", "tank": "shirt-male-tank"},
+      "female": {"tshirt": "shirt-female-tshirt", "longsleeve": "shirt-female-longsleeve", "cardigan": "shirt-female-cardigan", "polo": "shirt-female-polo", "vneck": "shirt-female-vneck", "buttoned": "shirt-female-buttoned", "scoop": "shirt-female-scoop", "tank": "shirt-female-tank", "blouse": "shirt-female-blouse", "robe": "shirt-female-robe", "dress": "shirt-female-dress"}
+    },
+    "bottom": {"male": {"pants": "pants", "shorts": "bottom-male-shorts", "skirt": "bottom-male-skirt"}, "female": {"pants": "bottom-female-pants", "shorts": "bottom-female-shorts", "skirt": "bottom-female-skirt"}},
+    "shoes": {"male": {"boots": "boots", "shoes": "shoes"}, "female": {"boots": "shoes-female-boots", "shoes": "shoes-female-shoes"}},
+    "hat": {"none": null, "headband": "hat-headband", "tiara": "hat-tiara", "crown": "hat-crown", "wizard": "hat-wizard", "pirate": "hat-pirate"}
+  }
+}
