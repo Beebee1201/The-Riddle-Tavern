@@ -133,6 +133,8 @@ class Raw:
     expect() 會把不相符的訊息暫存，之後由 recv() 依序取出；closed_within() 只在連線確實被關閉時回傳 True。
     伺服器送來無法解析的行，以 {"type": "__BAD_JSON__", "raw": ...} 表示。"""
 
+    writers = set()
+
     def __init__(self, port, host="127.0.0.1"):
         self.host, self.port = host, port
         self.inbox, self.pending = [], []
@@ -142,6 +144,7 @@ class Raw:
 
     async def connect(self):
         self.r, self.w = await asyncio.open_connection(self.host, self.port, limit=1 << 20)
+        self.writers.add(self.w)
 
     def send(self, obj):
         data = obj if isinstance(obj, bytes) else (json.dumps(obj, ensure_ascii=False) + "\n").encode()
@@ -238,6 +241,14 @@ class Raw:
         except Exception:                                    # noqa: BLE001
             pass
 
+    @classmethod
+    async def close_all(cls):
+        """在事件迴圈結束前，等待本工具建立的所有連線完成關閉。"""
+        for writer in cls.writers:
+            writer.close()
+        await asyncio.gather(*(writer.wait_closed() for writer in cls.writers), return_exceptions=True)
+        cls.writers.clear()
+
 
 def is_err(m, code, fatal=None):
     return isinstance(m, dict) and m.get("type") == "ERROR" and m.get("code") == code \
@@ -293,6 +304,7 @@ async def start_server(cmd, port, logdir, extra, wait=10.0):
         try:
             _, w = await asyncio.open_connection("127.0.0.1", port)
             w.close()
+            await w.wait_closed()
             break
         except OSError:
             await asyncio.sleep(0.1)
@@ -769,6 +781,7 @@ async def main():
             json.dump({"tool": "bc_selftest", "total": len(ALL_LABELS), "passed": len(passed),
                        "skipped": SKIPPED, "checks": checks, "logdir": logdir}, f, ensure_ascii=False, indent=2)
         print(f"結果已存成 {a.json}")
+    await Raw.close_all()
     sys.exit(1 if failed else 0)
 
 

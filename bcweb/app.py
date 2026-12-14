@@ -39,10 +39,9 @@ class BrowserClient(bc.Client):
         # Structured messages drive the UI; don't expose secret-bearing console text.
         pass
 
-    def log(self, direction, message):
+    def log(self, direction, message, raw_json=None):
         if self.logf:
-            self.logf.write(json.dumps({"ts": time.time(), "dir": direction,
-                                      "peer": "server", "msg": message}, ensure_ascii=False) + "\n")
+            self.logf.write(bc.encode_log(direction, "server", message, raw_json))
             self.logf.flush()
 
     async def send(self, msg):
@@ -70,7 +69,7 @@ class BrowserClient(bc.Client):
                 if err:
                     raise ValueError("伺服器傳來無法解析的訊息")
                 if m is not None:
-                    self.log("recv", m)
+                    self.log("recv", m, raw_json=raw)
                     await self.handle(m)
         except asyncio.CancelledError:
             raise

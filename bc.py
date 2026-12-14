@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import contextlib
 import hashlib
 import itertools
 import json
@@ -76,7 +77,17 @@ def make_commit(secret: str, salt: str) -> str:
 
 
 def encode(msg: dict) -> bytes:
-    return (json.dumps(msg, ensure_ascii=False, separators=(",", ":"), allow_nan=False) + "\n").encode("utf-8")
+    return (json.dumps(msg, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
+            + "\n").encode("utf-8", "backslashreplace")
+
+
+def encode_log(direction, peer, msg, raw_json=None):
+    """raw_json 僅用於 decode_line 成功的原始訊息，保留數值與字元跳脫。"""
+    metadata = {"ts": round(time.time(), 3), "dir": direction, "peer": peer}
+    header = json.dumps(metadata, ensure_ascii=True, allow_nan=False)
+    payload = (raw_json.decode("utf-8").strip() if raw_json is not None
+               else json.dumps(msg, ensure_ascii=True, allow_nan=False))
+    return header[:-1] + ',"msg":' + payload + "}\n"
 
 
 def _reject_constant(name):
@@ -209,6 +220,7 @@ class Conn:
             self.closed = True
             try:
                 self.writer.close()
+                await self.writer.wait_closed()
             except Exception:
                 pass
             self.srv.changed.set()
@@ -237,10 +249,9 @@ class Server:
         self.bot_procs = []
 
     # ----- 紀錄 -----
-    def log(self, direction, peer, msg):
+    def log(self, direction, peer, msg, raw_json=None):
         if self.logf:
-            rec = {"ts": round(time.time(), 3), "dir": direction, "peer": peer, "msg": msg}
-            self.logf.write(json.dumps(rec, ensure_ascii=False) + "\n")
+            self.logf.write(encode_log(direction, peer, msg, raw_json))
             self.logf.flush()
 
     def say(self, text):
@@ -286,7 +297,8 @@ class Server:
                     break
                 msg, err = decode_line(raw)
                 self.log("recv", conn.label(), msg if msg is not None
-                         else {"raw": raw.decode("utf-8", "replace")})
+                         else {"raw": raw.decode("utf-8", "replace")},
+                         raw_json=raw if msg is not None else None)
                 if err:
                     conn.error(err, "無法解析為含 type 欄位的 JSON 物件")
                     continue
@@ -319,10 +331,10 @@ class Server:
             "HELLO": lambda c, m: c.error("UNEXPECTED", "已完成 HELLO"),
             "COMMIT": self.on_commit, "GUESS": self.on_guess, "FEEDBACK": self.on_feedback,
             "REVEAL": self.on_reveal, "CHAT": self.on_chat, "PING": self.on_ping,
-            "PONG": lambda c, m: None, "BYE": lambda c, m: c.close(),
+            "PONG": self.on_pong, "BYE": lambda c, m: c.close(),
         }.get(t)
         if handler is None:
-            conn.error("UNKNOWN_TYPE", f"不支援的訊息類型 {t}")
+            conn.error("UNKNOWN_TYPE", f"不支援的訊息類型 {t[:80]}")
         else:
             handler(conn, msg)
 
@@ -435,10 +447,17 @@ class Server:
             self.broadcast({"type": "CHAT", "from": conn.player.pid, "text": text})
 
     def on_ping(self, conn, m):
+        if "nonce" in m and not isinstance(m["nonce"], str):
+            conn.error("BAD_FIELD", "PING 的 nonce 須為字串")
+            return
         reply = {"type": "PONG"}
         if "nonce" in m:
             reply["nonce"] = m["nonce"]
         conn.send(reply)
+
+    def on_pong(self, conn, m):
+        if "nonce" in m and not isinstance(m["nonce"], str):
+            conn.error("BAD_FIELD", "PONG 的 nonce 須為字串")
 
     # ----- 等待工具 -----
     async def wait_until(self, cond, timeout):
@@ -633,6 +652,7 @@ class Server:
                 await asyncio.wait_for(proc.wait(), 5)
             except asyncio.TimeoutError:
                 proc.kill()
+                await proc.wait()
         self.bot_procs = []
 
     def start_console(self):
@@ -713,25 +733,35 @@ class Client:
 
     # ----- 主迴圈 -----
     async def run(self):
-        self.reader, self.writer = await asyncio.open_connection(self.a.host, self.a.port, limit=1 << 20)
-        await self.send({"type": "HELLO", "protocol": PROTOCOL, "name": self.a.name,
-                         "team": self.a.team, "kind": self.kind, "software": SOFTWARE})
-        self.on_start()
         try:
+            self.reader, self.writer = await asyncio.open_connection(self.a.host, self.a.port, limit=MAX_LINE)
+            await self.send({"type": "HELLO", "protocol": PROTOCOL, "name": self.a.name,
+                             "team": self.a.team, "kind": self.kind, "software": SOFTWARE})
+            self.on_start()
             while not self.finished:
                 raw = await self.reader.readline()
                 if not raw:
                     break
+                if len(raw) > MAX_LINE:
+                    raise ValueError("伺服器傳來過長的訊息")
                 msg, err = decode_line(raw)
+                if err:
+                    raise ValueError("伺服器傳來無法解析的訊息")
                 if msg is None:
                     continue
                 await self.handle(msg)
+            if not self.finished:
+                self.show("與伺服器的連線已中斷。")
+        except (OSError, ValueError) as exc:
+            self.show(f"連線失敗或通訊錯誤：{exc}")
         finally:
-            if self.task and not self.task.done():
+            if self.task:
                 self.task.cancel()
-            self.writer.close()
-        if not self.finished:
-            self.show("與伺服器的連線已中斷。")
+                await asyncio.gather(self.task, return_exceptions=True)
+            if hasattr(self, "writer"):
+                self.writer.close()
+                with contextlib.suppress(OSError):
+                    await self.writer.wait_closed()
 
     def on_start(self):
         pass
@@ -739,6 +769,8 @@ class Client:
     async def handle(self, m):
         t = m["type"]
         if t == "WELCOME":
+            if not isinstance(m.get("protocol"), str) or VERSION_RE.fullmatch(m["protocol"]) is None:
+                raise ValueError("伺服器協定版本不支援")
             self.me = m["player_id"]
             self.show(f"已加入伺服器，你的編號是 {self.me}")
         elif t == "LOBBY":
@@ -781,7 +813,11 @@ class Client:
             self.finished = True
         elif t == "ERROR":
             self.show(f"[錯誤] {m.get('code')}：{m.get('message')}" + ("（致命）" if m.get("fatal") else ""))
+            if m.get("fatal"):
+                self.finished = True
         elif t == "PING":
+            if "nonce" in m and not isinstance(m["nonce"], str):
+                raise ValueError("伺服器 PING 的 nonce 須為字串")
             reply = {"type": "PONG"}
             if "nonce" in m:
                 reply["nonce"] = m["nonce"]
