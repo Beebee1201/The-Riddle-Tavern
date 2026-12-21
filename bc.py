@@ -684,6 +684,9 @@ class Server:
                 cmd = line.strip().lower()
                 if cmd == "start":
                     def go():
+                        if self.phase != "LOBBY" or len(self.players) < 2:
+                            self.say("只能在大廳已有至少兩位玩家時提早開局。")
+                            return
                         self.manual_start = True
                         self.changed.set()
                     loop.call_soon_threadsafe(go)

@@ -1,5 +1,6 @@
 """Regressions for protocol boundaries and client connection shutdown."""
 import asyncio
+import io
 import json
 import tempfile
 import unittest
@@ -36,12 +37,12 @@ class ServerProtocolTests(unittest.IsolatedAsyncioTestCase):
         self.server.logf.close()
         self.folder.cleanup()
 
-    async def connect(self, hello=True):
+    async def connect(self, hello=True, name="測試者"):
         reader, writer = await asyncio.open_connection("127.0.0.1", self.port)
         self.writers.append(writer)
         if hello:
             writer.write(bc.encode({"type": "HELLO", "protocol": "BC/1.0",
-                                    "name": "測試者", "team": "TEST", "kind": "human"}))
+                                    "name": name, "team": "TEST", "kind": "human"}))
             await writer.drain()
             self.assertEqual((await self.receive(reader))["type"], "WELCOME")
             self.assertEqual((await self.receive(reader))["type"], "LOBBY")
@@ -52,6 +53,29 @@ class ServerProtocolTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(raw, "Server closed the connection without a protocol reply")
         self.assertLessEqual(len(raw), bc.MAX_LINE)
         return json.loads(raw)
+
+    async def test_console_start_requires_two_players_in_lobby(self):
+        async def send_start():
+            terminal = io.StringIO("start\n")
+            with patch.object(terminal, "isatty", return_value=True):
+                with patch("bc.sys.stdin", terminal), patch("bc.threading.Thread") as thread:
+                    self.server.start_console()
+                    thread.call_args.kwargs["target"]()
+                    await asyncio.sleep(0)
+
+        await self.connect()
+        await send_start()
+        self.assertFalse(self.server.manual_start)
+
+        await self.connect(name="第二位")
+        self.assertFalse(self.server.manual_start)
+        self.server.phase = "PLAY"
+        await send_start()
+        self.assertFalse(self.server.manual_start)
+
+        self.server.phase = "LOBBY"
+        await send_start()
+        self.assertTrue(self.server.manual_start)
 
     async def test_error_limit_also_applies_to_fatal_error(self):
         for last, code in [(b"?\n", "BAD_JSON"), (bc.encode({"type": "PING"}), "UNEXPECTED")]:
