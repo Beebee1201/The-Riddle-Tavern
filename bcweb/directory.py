@@ -4,8 +4,9 @@ from __future__ import annotations
 import asyncio
 import secrets
 import time
-from aiohttp import web
+from aiohttp import web, WSMsgType
 from .avatars import normalize
+from .walking import spawn, valid_move
 
 TTL = 35
 
@@ -13,10 +14,17 @@ TTL = 35
 class Directory:
     def __init__(self):
         self.rooms = {}
+        self.walk_sessions = {}
+        self.walk_clocks = {}
 
     def prune(self):
         now = time.monotonic()
         self.rooms = {k: v for k, v in self.rooms.items() if v["expires"] > now}
+        for rid in list(self.walk_sessions):
+            if rid not in self.rooms:
+                for ws in self.walk_sessions.pop(rid).values():
+                    asyncio.create_task(ws.close(code=1001))
+        self.walk_clocks = {key: value for key, value in self.walk_clocks.items() if key[0] in self.rooms}
 
     @staticmethod
     def public(room):
@@ -48,7 +56,7 @@ class Directory:
             raise web.HTTPBadRequest(text="房間資料格式錯誤")
         rid, token = secrets.token_hex(12), secrets.token_urlsafe(32)
         room = {"id": rid, "title": title, "host": host, "port": port, "capacity": capacity,
-                "count": 0, "phase": "LOBBY", "game_id": None, "roster": [], "avatars": {},
+                "count": 0, "phase": "LOBBY", "game_id": None, "roster": [], "avatars": {}, "positions": {},
                 "token": token, "expires": time.monotonic() + TTL}
         self.rooms[rid] = room
         return web.json_response({"room": self.public(room), "token": token}, status=201)
@@ -63,10 +71,20 @@ class Directory:
                 isinstance(p, dict) and isinstance(p.get("id"), str)
                 and isinstance(p.get("name"), str) for p in roster):
             raise web.HTTPBadRequest(text="玩家清單錯誤")
+        changed = room["phase"] != d["phase"] or room["roster"] != roster
         room.update(phase=d["phase"], game_id=d.get("game_id"), roster=roster,
                     count=len(roster), expires=time.monotonic() + TTL)
         ids = {p["id"] for p in roster}
         room["avatars"] = {k: v for k, v in room["avatars"].items() if k in ids}
+        room["positions"] = {p["id"]: room["positions"].get(p["id"], spawn(i)) for i, p in enumerate(roster)}
+        for pid, ws in list(self.walk_sessions.get(room["id"], {}).items()):
+            if pid not in ids:
+                await ws.close(code=1001)
+        if room["phase"] != "LOBBY":
+            for position in room["positions"].values():
+                position["moving"] = False
+        if changed:
+            await self.broadcast_walk(room)
         return web.json_response({"room": self.public(room)})
 
     async def detail(self, request):
@@ -79,7 +97,93 @@ class Directory:
     async def remove(self, request):
         room = self.owned(request)
         del self.rooms[room["id"]]
+        for ws in list(self.walk_sessions.pop(room["id"], {}).values()):
+            await ws.close(code=1001)
+        self.walk_clocks = {key: value for key, value in self.walk_clocks.items() if key[0] != room["id"]}
         return web.json_response({"ok": True})
+
+    def walk_state(self, room):
+        now = time.monotonic()
+        positions = {pid: {**point, "moving": bool(point["moving"] and now - self.walk_clocks.get((room["id"], pid), 0) < .6)}
+                     for pid, point in room["positions"].items()}
+        return {"type": "state", "phase": room["phase"], "game_id": room["game_id"], "positions": positions}
+
+    async def broadcast_walk(self, room):
+        async def deliver(ws):
+            try:
+                await asyncio.wait_for(ws.send_json(self.walk_state(room)), .5)
+            except (ConnectionError, asyncio.TimeoutError, RuntimeError):
+                await ws.close()
+        await asyncio.gather(*(deliver(ws) for ws in list(self.walk_sessions.get(room["id"], {}).values()) if not ws.closed))
+
+    async def walk(self, request):
+        """Untrusted cosmetic presence, isolated from the BC game connection."""
+        self.prune()
+        rid = request.match_info["rid"]
+        room = self.rooms.get(rid)
+        if not room:
+            raise web.HTTPNotFound()
+        ws = web.WebSocketResponse(max_msg_size=1024, heartbeat=15)
+        await ws.prepare(request)
+        pid = None
+        try:
+            claim = await ws.receive_json(timeout=5)
+            if not isinstance(claim, dict):
+                return ws
+            candidate = claim.get("player_id")
+            if not isinstance(candidate, str):
+                return ws
+            pid = candidate
+            if not any(p["id"] == pid and p["name"] == claim.get("name") for p in room["roster"]):
+                return ws
+            sessions = self.walk_sessions.setdefault(rid, {})
+            previous = sessions.get(pid)
+            if previous and not previous.closed:
+                await ws.close(code=1008, message=b"Player already present")
+                return ws
+            sessions[pid] = ws
+            self.walk_clocks[(rid, pid)] = time.monotonic()
+            await ws.send_json(self.walk_state(room))
+            async for msg in ws:
+                if msg.type != WSMsgType.TEXT:
+                    continue
+                try:
+                    data = msg.json()
+                except (ValueError, TypeError):
+                    continue
+                if rid not in self.rooms or pid not in room["positions"]:
+                    break
+                if room["phase"] != "LOBBY":
+                    await ws.send_json(self.walk_state(room))
+                    continue
+                now = time.monotonic()
+                elapsed = now - self.walk_clocks[(rid, pid)]
+                if elapsed < .06:
+                    continue
+                point = valid_move(data, room["positions"][pid], elapsed)
+                if point:
+                    room["positions"][pid] = point
+                    self.walk_clocks[(rid, pid)] = now
+                    await self.broadcast_walk(room)
+                else:
+                    await ws.send_json(self.walk_state(room))
+        except (ValueError, TypeError, asyncio.TimeoutError, ConnectionError):
+            pass
+        finally:
+            if self.walk_sessions.get(rid, {}).get(pid) is ws:
+                del self.walk_sessions[rid][pid]
+                self.walk_clocks.pop((rid, pid), None)
+                if pid in room["positions"]:
+                    room["positions"][pid]["moving"] = False
+                    if rid in self.rooms:
+                        await self.broadcast_walk(room)
+            await ws.close()
+        return ws
+
+    async def cleanup(self, app):
+        for sessions in list(self.walk_sessions.values()):
+            for ws in list(sessions.values()):
+                await ws.close(code=1001)
 
     async def avatar(self, request):
         """Cosmetic claims are untrusted; never used for game identity / scoring."""
@@ -96,6 +200,7 @@ class Directory:
 
     def app(self):
         app = web.Application(client_max_size=32768)
+        app.on_shutdown.append(self.cleanup)
         async def health(request):
             return web.json_response({"ok": True, "service": "bc-directory"})
         app.add_routes([
@@ -103,6 +208,7 @@ class Directory:
             web.get("/rooms", self.listing), web.post("/rooms", self.create),
             web.get("/rooms/{rid}", self.detail), web.patch("/rooms/{rid}", self.update),
             web.delete("/rooms/{rid}", self.remove), web.post("/rooms/{rid}/avatar", self.avatar),
+            web.get("/rooms/{rid}/walk", self.walk),
         ])
         return app
 

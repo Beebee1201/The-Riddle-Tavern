@@ -662,6 +662,10 @@ class Server:
                        "--name", f"BOT-{i}", "--team", "BOT", "--quiet"]
                 if Path(self.a.log_dir).resolve() == Path("client-logs").resolve():
                     cmd.extend(["--client-log-dir", "bot-logs"])
+                # Public hosting can disable private bot transcripts while the
+                # required referee log remains enabled. CLI defaults stay intact.
+                if hasattr(self.a, "bot_client_log_dir"):
+                    cmd.extend(["--client-log-dir", str(self.a.bot_client_log_dir or "")])
             proc = await asyncio.create_subprocess_exec(*cmd, stdin=asyncio.subprocess.DEVNULL)
             self.bot_procs.append(proc)
 
@@ -733,6 +737,8 @@ class Client:
         self.logf = None
 
     def open_log(self, folder):
+        if not folder:
+            return
         folder = Path(folder)
         try:
             folder.mkdir(parents=True, exist_ok=True)
@@ -1066,7 +1072,28 @@ class AIClient(Client):
             print(f"[{self.a.name}] {text}", flush=True)
 
     async def do_commit(self):
-        await self.commit_secret(random.choice(ALL_NUMBERS))
+        seed = getattr(self.a, "seed", None)
+        self.strategy_rng = random.Random(seed)
+        from bcadvanced import select_secret
+        await self.commit_secret(ALL_NUMBERS[select_secret(
+            getattr(self.a, "secret_strategy", "random"), self.strategy_rng)])
+
+    async def handle(self, m):
+        if m["type"] == "TURN_RESULT" and getattr(self, "opponent_model", None):
+            from bcai import NUMBER_ID
+            model = self.opponent_model
+            results = [(r["player"], r["a"], r["b"]) for r in m["results"]]
+            removed = m["eliminated"] + m["forfeited"] + m["disqualified"]
+            await asyncio.to_thread(model.observe, m["guesser"],
+                                    NUMBER_ID.get(m.get("guess")), results, removed, m["skipped"])
+        await super().handle(m)
+        if m["type"] == "COMMITS" and getattr(self.a, "strategy", "baseline") == "lookahead":
+            from bcadvanced import OpponentModel
+            from bcai import NUMBER_ID
+            self.opponent_model = OpponentModel(self.me, self.order, NUMBER_ID[self.secret],
+                                                self.strategy_rng)
+        elif m["type"] == "TURN" and getattr(self, "opponent_model", None):
+            self.opponent_model.alive = list(m["alive"])
 
     async def do_feedback(self, turn_id, guesser, guess):
         a, b = score(guess, self.secret)
@@ -1077,17 +1104,17 @@ class AIClient(Client):
         await self.send({"type": "GUESS", "turn_id": turn_id, "guess": guess})
 
     def choose_guess(self):
-        """基準策略：鎖定候選最少的對手，於其候選中挑選能把候選切成最多組的數字（most-parts）。"""
-        opps = [p for p in self.alive if p != self.me and p in self.cands]
-        target = min(opps, key=lambda p: len(self.cands[p]))
-        C = self.cands[target]
-        if not C:
-            return random.choice(ALL_NUMBERS)
-        if len(C) <= 2 or len(C) > 2000:
-            return random.choice(C)
-        pool = C if len(C) <= 150 else random.sample(C, 150)
-        sample = C if len(C) <= 500 else random.sample(C, 500)
-        return max(pool, key=lambda g: len({score(g, s) for s in sample}))
+        """以 --strategy 選策略，預設保留原版 most-parts。"""
+        from bcai import NUMBER_ID, NUMBERS, select_guess
+        opponents = [(p, [NUMBER_ID[s] for s in self.cands[p]])
+                     for p in self.alive if p != self.me and p in self.cands]
+        if not hasattr(self, "strategy_rng"):
+            self.strategy_rng = random.Random(getattr(self.a, "seed", None))
+        if getattr(self.a, "strategy", "baseline") == "lookahead":
+            return NUMBERS[self.opponent_model.choose()]
+        selected = select_guess(getattr(self.a, "strategy", "baseline"),
+                                opponents, self.strategy_rng)
+        return NUMBERS[selected]
 
 
 # ---------------------------------------------------------------------------
@@ -1100,6 +1127,14 @@ def main():
     ui.add_argument("--port", type=int, default=8080)
     ui.add_argument("--directory", default="", help="共用房間目錄的 HTTP(S) 位址；留空使用本機目錄")
     ui.add_argument("--no-browser", action="store_true")
+    website = sub.add_parser("web", help="公開網站模式，僅監聽 loopback，須放在 HTTPS 反向代理後")
+    website.add_argument("--port", type=int, default=8088)
+    website.add_argument("--public-origin", required=True)
+    website.add_argument("--public-host", required=True)
+    website.add_argument("--room-port-start", type=int, default=15040)
+    website.add_argument("--room-count", type=int, default=4)
+    website.add_argument("--directory-port", type=int, default=8091)
+    website.add_argument("--log-dir", default="logs")
     directory = sub.add_parser("directory", help="啟動獨立的房間目錄服務（不傳送遊戲訊息）")
     directory.add_argument("--host", default="127.0.0.1")
     directory.add_argument("--port", type=int, default=8090)
@@ -1126,9 +1161,19 @@ def main():
         c.add_argument("--client-log-dir", default="client-logs", help="玩家日誌目錄，請與伺服器分開")
         if role == "ai":
             c.add_argument("--quiet", action="store_true")
+            from bcai import STRATEGIES
+            c.add_argument("--strategy", choices=STRATEGIES + ("lookahead", "strongest"), default="baseline",
+                           help="選數策略；strongest 為最強模式（多人總資訊熵），預設 baseline")
+            c.add_argument("--seed", type=int, default=None,
+                           help="重現 AI 秘密數字與策略抽樣；正式對戰通常省略")
+            c.add_argument("--secret-strategy", choices=("random", "robust"), default="random",
+                           help="秘密數字：均勻隨機或實驗性的難猜候選混合分布")
     args = ap.parse_args()
     if args.role == "ui":
         from bcweb.app import run
+        run(args)
+    elif args.role == "web":
+        from bcweb.cloud import run
         run(args)
     elif args.role == "directory":
         from bcweb.directory import run

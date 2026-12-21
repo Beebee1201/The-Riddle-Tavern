@@ -1,0 +1,10 @@
+[Unit]
+Description=Periodically check public website storage budget
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=1min
+Unit=riddle-tavern-web-storage.service
+
+[Install]
+WantedBy=timers.target

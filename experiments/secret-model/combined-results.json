@@ -1,0 +1,312 @@
+{
+  "games": 10600,
+  "feedbacks_recalculated": 270467,
+  "all_traces_and_summaries_match": true,
+  "paired_secrets_match": true,
+  "results": [
+    {
+      "players": 2,
+      "variant": "combined",
+      "games": 600,
+      "win_rate": 0.56,
+      "win_rate_ci95": [
+        0.5233333333333333,
+        0.5983333333333334
+      ],
+      "paired_gain_vs_control": 0.045,
+      "paired_gain_ci95": [
+        -0.0033333333333333335,
+        0.08833333333333333
+      ],
+      "mean_rank": 1.44,
+      "model_observations": 2770,
+      "model_correct": 364,
+      "rollout_choices": 612,
+      "decision_ms_max": 5.944199991063215
+    },
+    {
+      "players": 2,
+      "variant": "control",
+      "games": 600,
+      "win_rate": 0.515,
+      "win_rate_ci95": [
+        0.49,
+        0.5433333333333333
+      ],
+      "paired_gain_vs_control": 0.0,
+      "paired_gain_ci95": [
+        0.0,
+        0.0
+      ],
+      "mean_rank": 1.485,
+      "model_observations": 0,
+      "model_correct": 0,
+      "rollout_choices": 0,
+      "decision_ms_max": 3.3451999915996566
+    },
+    {
+      "players": 2,
+      "variant": "model_only",
+      "games": 600,
+      "win_rate": 0.49,
+      "win_rate_ci95": [
+        0.455,
+        0.5266666666666666
+      ],
+      "paired_gain_vs_control": -0.025,
+      "paired_gain_ci95": [
+        -0.06,
+        0.01
+      ],
+      "mean_rank": 1.51,
+      "model_observations": 2755,
+      "model_correct": 409,
+      "rollout_choices": 574,
+      "decision_ms_max": 4.521599999861792
+    },
+    {
+      "players": 2,
+      "variant": "rollout_uniform",
+      "games": 600,
+      "win_rate": 0.49166666666666664,
+      "win_rate_ci95": [
+        0.455,
+        0.5266666666666666
+      ],
+      "paired_gain_vs_control": -0.023333333333333334,
+      "paired_gain_ci95": [
+        -0.058333333333333334,
+        0.01
+      ],
+      "mean_rank": 1.5083333333333333,
+      "model_observations": 0,
+      "model_correct": 0,
+      "rollout_choices": 572,
+      "decision_ms_max": 5.078700007288717
+    },
+    {
+      "players": 2,
+      "variant": "secret_only",
+      "games": 600,
+      "win_rate": 0.5483333333333333,
+      "win_rate_ci95": [
+        0.51,
+        0.5883333333333334
+      ],
+      "paired_gain_vs_control": 0.03333333333333333,
+      "paired_gain_ci95": [
+        -0.01,
+        0.07833333333333334
+      ],
+      "mean_rank": 1.4516666666666667,
+      "model_observations": 0,
+      "model_correct": 0,
+      "rollout_choices": 0,
+      "decision_ms_max": 4.0231999882962555
+    },
+    {
+      "players": 4,
+      "variant": "combined",
+      "games": 800,
+      "win_rate": 0.36125,
+      "win_rate_ci95": [
+        0.32625,
+        0.395
+      ],
+      "paired_gain_vs_control": 0.05125,
+      "paired_gain_ci95": [
+        0.005,
+        0.0975
+      ],
+      "mean_rank": 2.29625,
+      "model_observations": 5604,
+      "model_correct": 1803,
+      "rollout_choices": 323,
+      "decision_ms_max": 18.181899999035522
+    },
+    {
+      "players": 4,
+      "variant": "control",
+      "games": 800,
+      "win_rate": 0.31,
+      "win_rate_ci95": [
+        0.28125,
+        0.34
+      ],
+      "paired_gain_vs_control": 0.0,
+      "paired_gain_ci95": [
+        0.0,
+        0.0
+      ],
+      "mean_rank": 2.36375,
+      "model_observations": 0,
+      "model_correct": 0,
+      "rollout_choices": 0,
+      "decision_ms_max": 16.65050000883639
+    },
+    {
+      "players": 4,
+      "variant": "model_only",
+      "games": 800,
+      "win_rate": 0.31,
+      "win_rate_ci95": [
+        0.28125,
+        0.33875
+      ],
+      "paired_gain_vs_control": 0.0,
+      "paired_gain_ci95": [
+        -0.02375,
+        0.02375
+      ],
+      "mean_rank": 2.3575,
+      "model_observations": 5616,
+      "model_correct": 1832,
+      "rollout_choices": 332,
+      "decision_ms_max": 9.629899999708869
+    },
+    {
+      "players": 4,
+      "variant": "rollout_uniform",
+      "games": 800,
+      "win_rate": 0.30875,
+      "win_rate_ci95": [
+        0.2775,
+        0.33875
+      ],
+      "paired_gain_vs_control": -0.00125,
+      "paired_gain_ci95": [
+        -0.02625,
+        0.02375
+      ],
+      "mean_rank": 2.35875,
+      "model_observations": 0,
+      "model_correct": 0,
+      "rollout_choices": 331,
+      "decision_ms_max": 52.26179999590386
+    },
+    {
+      "players": 4,
+      "variant": "secret_only",
+      "games": 800,
+      "win_rate": 0.34125,
+      "win_rate_ci95": [
+        0.30625,
+        0.375
+      ],
+      "paired_gain_vs_control": 0.03125,
+      "paired_gain_ci95": [
+        -0.0125,
+        0.07625
+      ],
+      "mean_rank": 2.3325,
+      "model_observations": 0,
+      "model_correct": 0,
+      "rollout_choices": 0,
+      "decision_ms_max": 9.030300003360026
+    },
+    {
+      "players": 6,
+      "variant": "combined",
+      "games": 720,
+      "win_rate": 0.22916666666666666,
+      "win_rate_ci95": [
+        0.19583333333333333,
+        0.2638888888888889
+      ],
+      "paired_gain_vs_control": 0.009722222222222222,
+      "paired_gain_ci95": [
+        -0.03194444444444444,
+        0.05138888888888889
+      ],
+      "mean_rank": 3.1041666666666665,
+      "model_observations": 6480,
+      "model_correct": 2068,
+      "rollout_choices": 211,
+      "decision_ms_max": 98.73140000854619
+    },
+    {
+      "players": 6,
+      "variant": "control",
+      "games": 720,
+      "win_rate": 0.21944444444444444,
+      "win_rate_ci95": [
+        0.19166666666666668,
+        0.24861111111111112
+      ],
+      "paired_gain_vs_control": 0.0,
+      "paired_gain_ci95": [
+        0.0,
+        0.0
+      ],
+      "mean_rank": 3.3222222222222224,
+      "model_observations": 0,
+      "model_correct": 0,
+      "rollout_choices": 0,
+      "decision_ms_max": 13.43740000447724
+    },
+    {
+      "players": 6,
+      "variant": "model_only",
+      "games": 720,
+      "win_rate": 0.22083333333333333,
+      "win_rate_ci95": [
+        0.19444444444444445,
+        0.25
+      ],
+      "paired_gain_vs_control": 0.001388888888888889,
+      "paired_gain_ci95": [
+        -0.019444444444444445,
+        0.022222222222222223
+      ],
+      "mean_rank": 3.3097222222222222,
+      "model_observations": 6526,
+      "model_correct": 2026,
+      "rollout_choices": 190,
+      "decision_ms_max": 17.297400001552887
+    },
+    {
+      "players": 6,
+      "variant": "rollout_uniform",
+      "games": 720,
+      "win_rate": 0.21666666666666667,
+      "win_rate_ci95": [
+        0.19027777777777777,
+        0.24444444444444444
+      ],
+      "paired_gain_vs_control": -0.002777777777777778,
+      "paired_gain_ci95": [
+        -0.02361111111111111,
+        0.018055555555555554
+      ],
+      "mean_rank": 3.3125,
+      "model_observations": 0,
+      "model_correct": 0,
+      "rollout_choices": 192,
+      "decision_ms_max": 70.4575000127079
+    },
+    {
+      "players": 6,
+      "variant": "secret_only",
+      "games": 720,
+      "win_rate": 0.21944444444444444,
+      "win_rate_ci95": [
+        0.18611111111111112,
+        0.25277777777777777
+      ],
+      "paired_gain_vs_control": 0.0,
+      "paired_gain_ci95": [
+        -0.041666666666666664,
+        0.04027777777777778
+      ],
+      "mean_rank": 3.1708333333333334,
+      "model_observations": 0,
+      "model_correct": 0,
+      "rollout_choices": 0,
+      "decision_ms_max": 17.587900001672097
+    }
+  ],
+  "input_sha256": {
+    "ablation\\games.jsonl": "765b648d27fdf0186acbd0b9053da0d2a8f74dcbc78bd48165d246c5101c48ad",
+    "holdout\\games.jsonl": "e313d1c0f39da610a1c6a4a4064ba575cb5a676771cdc7b11212e899c29eb95c"
+  }
+}

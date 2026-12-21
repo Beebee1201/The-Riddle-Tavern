@@ -5,6 +5,7 @@ client-logs/
 bot-logs/
 data/
 test-results/
+dist/
 .pytest_cache/
 test-results-*.json
 .env

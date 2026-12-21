@@ -25,7 +25,8 @@ class ServerProtocolTests(unittest.IsolatedAsyncioTestCase):
 
     async def asyncTearDown(self):
         self.listener.close()
-        await self.listener.wait_closed()
+        # Stop accepting first; existing clients must close before wait_closed
+        # on modern Python, otherwise teardown waits on its own live sockets.
         for writer in self.writers:
             writer.close()
         await asyncio.gather(*(w.wait_closed() for w in self.writers), return_exceptions=True)
@@ -33,6 +34,7 @@ class ServerProtocolTests(unittest.IsolatedAsyncioTestCase):
         for conn in connections:
             conn.close()
         await asyncio.gather(*(c.writer_task for c in connections), return_exceptions=True)
+        await self.listener.wait_closed()
         self.server.logf.close()
         self.folder.cleanup()
 
@@ -212,6 +214,25 @@ class ClientProtocolTests(unittest.IsolatedAsyncioTestCase):
             _, _, sent = await self.run_client(bc.AIClient, [{"type": "PING"}])
             self.assertTrue(stderr.write.called)
             self.assertEqual(sent[-1], {"type": "PONG"})
+
+    async def test_explicitly_disabled_log_does_not_create_files(self):
+        client = bc.Client(SimpleNamespace())
+        for folder in (None, ""):
+            client.open_log(folder)
+            client.log("send", {"type": "PING"})
+            self.assertIsNone(client.logf)
+
+    async def test_public_host_can_disable_bot_logs_without_changing_cli_default(self):
+        args = SimpleNamespace(host="127.0.0.1", port=5040, bots=1, bot_cmd=None,
+                               log_dir="logs", bot_client_log_dir=None)
+        server = bc.Server(args)
+        with patch("bc.asyncio.create_subprocess_exec", new=AsyncMock()) as create:
+            await server.spawn_bots()
+            self.assertEqual(create.call_args.args[-2:], ("--client-log-dir", ""))
+        del args.bot_client_log_dir
+        with patch("bc.asyncio.create_subprocess_exec", new=AsyncMock()) as create:
+            await server.spawn_bots()
+            self.assertNotIn("--client-log-dir", create.call_args.args)
 
     async def test_cli_roles_reject_unsupported_major_before_processing_more_messages(self):
         for client_type in (bc.HumanClient, bc.AIClient):

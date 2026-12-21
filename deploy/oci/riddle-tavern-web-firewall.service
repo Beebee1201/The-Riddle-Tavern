@@ -1,0 +1,16 @@
+[Unit]
+Description=Riddle Tavern web ingress and egress guard
+DefaultDependencies=no
+Requires=riddle-tavern-firewall.service
+After=local-fs.target riddle-tavern-firewall.service
+Before=network-pre.target nginx.service riddle-tavern-web.service shutdown.target
+Wants=network-pre.target
+Conflicts=shutdown.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I /usr/local/sbin/riddle-tavern-web-firewall.py apply
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

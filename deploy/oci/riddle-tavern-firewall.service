@@ -1,0 +1,15 @@
+[Unit]
+Description=Host input and BC service egress firewall
+DefaultDependencies=no
+After=local-fs.target netfilter-persistent.service
+Before=network-pre.target riddle-tavern.service shutdown.target
+Wants=network-pre.target
+Conflicts=shutdown.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I /usr/local/sbin/riddle-tavern-firewall.py apply
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

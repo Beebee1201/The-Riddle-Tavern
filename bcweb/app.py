@@ -20,7 +20,7 @@ ROOT = Path(__file__).resolve().parent.parent
 
 
 class BrowserClient(bc.Client):
-    def __init__(self, peer, host, port, name, team):
+    def __init__(self, peer, host, port, name, team, display_host=None):
         super().__init__(SimpleNamespace(host=host, port=port, name=name, team=team))
         self.peer = peer
         self.prompt = None
@@ -30,6 +30,7 @@ class BrowserClient(bc.Client):
         self.phase = "CONNECTING"
         self.last_turn = 0
         self.last_interaction = -float("inf")
+        self.display_host = display_host or host
 
     def emit(self, event, **data):
         self.peer.emit(event, **data)
@@ -46,8 +47,12 @@ class BrowserClient(bc.Client):
             self.reader, self.writer = await asyncio.wait_for(
                 asyncio.open_connection(self.a.host, self.a.port, limit=bc.MAX_LINE), 8)
             self.connected = True
-            self.open_log(ROOT / "client-logs")
-            self.emit("connection", connected=True, host=self.a.host, port=self.a.port)
+            folder = self.peer.hub.client_log_dir
+            # Public sessions deliberately do not persist player-side secrets.
+            # Keep None distinct from a default directory when sharing Client IO.
+            if folder is not None:
+                self.open_log(folder)
+            self.emit("connection", connected=True, host=self.display_host, port=self.a.port)
             await self.send({"type": "HELLO", "protocol": bc.PROTOCOL, "name": self.a.name,
                              "team": self.a.team, "kind": "human", "software": "BC-Club/1.0"})
             await self.receive_messages()
@@ -59,8 +64,9 @@ class BrowserClient(bc.Client):
             self.connected = False
             self.clear_prompt()
             self.close_log()
-            if self.task and not self.task.done():
+            if self.task:
                 self.task.cancel()
+                await asyncio.gather(self.task, return_exceptions=True)
             if hasattr(self, "writer"):
                 self.writer.close()
                 with contextlib.suppress(Exception):
@@ -89,6 +95,7 @@ class BrowserClient(bc.Client):
 
     async def handle(self, m):
         t = m["type"]
+        # A late lobby update is legal but must not reset a live game or form.
         if t == "LOBBY" and self.phase not in ("CONNECTING", "LOBBY"):
             return
         if t == "WELCOME" and not bc.VERSION_RE.fullmatch(str(m.get("protocol", ""))):
@@ -190,9 +197,12 @@ class Peer:
         self.room_id = None
         self.avatar_uploaded = False
         self.outbox = asyncio.Queue(maxsize=300)
+        self.walk_task = self.walk_socket = None
+        self.walk_retry_after = 0
         self.sender = asyncio.create_task(self.send_loop())
         self.close_lock = asyncio.Lock()
         self.closed = False
+        self.slow_close = False
 
     def emit(self, event, **data):
         if self.ws.closed:
@@ -200,19 +210,58 @@ class Peer:
         try:
             self.outbox.put_nowait({"event": event, **data})
         except asyncio.QueueFull:
-            asyncio.create_task(self.ws.close(code=1013, message=b"Slow browser"))
+            if not self.slow_close:
+                self.slow_close = True
+                asyncio.create_task(self.ws.close(code=1013, message=b"Slow browser"))
 
     async def send_loop(self):
-        while True:
-            await self.ws.send_json(await self.outbox.get())
+        try:
+            while True:
+                await asyncio.wait_for(self.ws.send_json(await self.outbox.get()), 5)
+        except (asyncio.TimeoutError, ConnectionError, RuntimeError):
+            await self.ws.close(code=1013, message=b"Slow browser")
 
     async def disconnect(self):
+        if self.walk_task:
+            self.walk_task.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await self.walk_task
+        self.walk_task = self.walk_socket = None
+        self.walk_retry_after = 0
         if self.client_task:
             self.client_task.cancel()
             with contextlib.suppress(asyncio.CancelledError):
                 await self.client_task
         self.client = self.client_task = None
         self.room_id = None
+        self.emit("walk", online=False, positions={})
+
+    async def watch_walk(self, client, rid, directory):
+        try:
+            async with self.hub.http.ws_connect(directory + f"/rooms/{rid}/walk", heartbeat=15,
+                                                max_msg_size=32768) as socket:
+                self.walk_socket = socket
+                await socket.send_json({"player_id": client.me, "name": client.a.name})
+                async for msg in socket:
+                    if msg.type != WSMsgType.TEXT or self.client is not client or self.room_id != rid:
+                        break
+                    data = msg.json()
+                    if not isinstance(data, dict) or data.get("type") != "state":
+                        continue
+                    if client.game_id and client.game_id != data.get("game_id"):
+                        continue
+                    positions = data.get("positions")
+                    if isinstance(positions, dict):
+                        self.emit("walk", online=True, positions=positions)
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            pass  # Optional animation transport must never stop a BC match.
+        finally:
+            self.walk_socket = None
+            self.walk_retry_after = time.monotonic() + 3
+            if self.client is client:
+                self.emit("walk", online=False)
 
     async def command(self, d):
         op = d.get("op")
@@ -231,14 +280,9 @@ class Peer:
             if not isinstance(host, str) or not 1 <= len(host) <= 253 or type(port) is not int or not 1 <= port <= 65535:
                 raise ValueError("請填入有效主機位址與埠號")
             await self.disconnect()
-            if rid:
-                room = (await self.hub.directory_call("GET", f"/rooms/{rid}"))["room"]
-                if room["host"] != host or room["port"] != port:
-                    raise ValueError("房間位址已變更，請重新整理列表")
-                self.room_id = rid
+            connect_host, self.room_id = await self.hub.resolve_target(self, host, port, rid)
             self.avatar_uploaded = False
-            connect_host = "127.0.0.1" if self.hub.owner is self and self.hub.hosted and port == self.hub.hosted.a.port else host
-            self.client = BrowserClient(self, connect_host, port, self.profile["name"], self.profile["team"])
+            self.client = BrowserClient(self, connect_host, port, self.profile["name"], self.profile["team"], display_host=host)
             self.client_task = asyncio.create_task(self.client.run())
         elif op == "leave":
             await self.disconnect()
@@ -247,20 +291,18 @@ class Peer:
             if not self.client or not self.client.connected:
                 raise ValueError("尚未連上遊戲伺服器")
             await self.client.action(d)
+        elif op == "move":
+            if not self.client or not self.client.connected or self.client.phase != "LOBBY":
+                return  # A final in-flight step may arrive as the game starts.
+            if self.walk_socket and not self.walk_socket.closed:
+                await self.walk_socket.send_json({k: d.get(k) for k in ("x", "y", "direction", "moving")})
         elif op == "create":
             await self.hub.create_room(d, self)
         elif op in ("start", "close_room"):
-            if self.hub.owner is not self:
-                raise ValueError("只有開房者能操作")
-            if op == "start":
-                server = self.hub.hosted
-                if not server or server.phase != "LOBBY" or len(server.players) < 2:
-                    raise ValueError("至少兩位玩家加入後才能提早開始")
-                server.manual_start = True
-                server.changed.set()
-            else:
-                await self.hub.close_room()
+            await self.hub.control_room(self, op)
         elif op == "directory":
+            if getattr(self.hub, "public", False):
+                raise ValueError("網站已使用共用目錄，不需要另外設定")
             url = str(d.get("url", "")).rstrip("/")
             if urlparse(url).scheme not in ("http", "https") or not urlparse(url).hostname:
                 raise ValueError("目錄位址需要 http:// 或 https://")
@@ -278,8 +320,7 @@ class Peer:
                 return
             self.closed = True
             await self.disconnect()
-            if self.hub.owner is self:
-                await self.hub.close_room()
+            await self.hub.close_owned_room(self)
             self.sender.cancel()
             with contextlib.suppress(asyncio.CancelledError, ConnectionError):
                 await self.sender
@@ -297,6 +338,37 @@ class Hub:
         self.room_token = None
         self.host_changed = asyncio.Event()
         self.closing = False
+        self.log_dir = Path(getattr(args, "log_dir", ROOT / "logs"))
+        self.client_log_dir = getattr(args, "client_log_dir", ROOT / "client-logs")
+        if self.client_log_dir is not None:
+            self.client_log_dir = Path(self.client_log_dir)
+
+    async def resolve_target(self, peer, host, port, rid):
+        if rid:
+            room = (await self.directory_call("GET", f"/rooms/{rid}"))["room"]
+            if room["host"] != host or room["port"] != port:
+                raise ValueError("房間位址已變更，請重新整理列表")
+        elif self.hosted and self.room and port == self.room["port"] and host in (
+                "127.0.0.1", "localhost", self.room["host"]):
+            rid = self.room.get("id")
+        target = "127.0.0.1" if self.owner is peer and self.hosted and port == self.hosted.a.port else host
+        return target, rid
+
+    async def control_room(self, peer, op):
+        if self.owner is not peer:
+            raise ValueError("只有開房者能操作")
+        if op == "close_room":
+            await self.close_room()
+            return
+        server = self.hosted
+        if not server or server.phase != "LOBBY" or len(server.players) < 2:
+            raise ValueError("至少兩位玩家加入後才能提早開始")
+        server.manual_start = True
+        server.changed.set()
+
+    async def close_owned_room(self, peer):
+        if self.owner is peer:
+            await self.close_room()
 
     def broadcast(self, event, **data):
         for peer in list(self.peers):
@@ -334,7 +406,8 @@ class Hub:
             raise ValueError("房間設定不合法；AI 數量必須小於總人數")
         args = SimpleNamespace(host="0.0.0.0", port=port, players=players, bots=bots,
             bot_cmd=None, guess_timeout=60.0, feedback_timeout=60.0, commit_timeout=30.0,
-            reveal_timeout=15.0, max_turns=120, max_skips=3, games=1, log_dir=str(ROOT / "logs"))
+            reveal_timeout=15.0, max_turns=120, max_skips=3, games=1, log_dir=str(self.log_dir),
+            bot_client_log_dir=self.client_log_dir)
         server = HostedServer(self, args)
         # Bind before registration: a busy port must never create a phantom room.
         try:
@@ -435,6 +508,9 @@ class Hub:
                     room = room_cache[rid]
                     if room and (not c.game_id or c.game_id == room["game_id"]):
                         peer.emit("avatars", avatars=room["avatars"])
+                        if ("positions" in room and (not peer.walk_task or peer.walk_task.done())
+                                and time.monotonic() >= peer.walk_retry_after):
+                            peer.walk_task = asyncio.create_task(peer.watch_walk(c, rid, self.directory_url))
                 if self.host_task and self.host_task.done():
                     await self.close_room()
             except asyncio.CancelledError:

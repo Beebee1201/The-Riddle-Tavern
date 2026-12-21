@@ -1,0 +1,17 @@
+/* Original pixel sign and wordmark for The Riddle Tavern. */
+.tavern-header .brand{gap:14px;letter-spacing:0;flex-shrink:0;justify-content:flex-start}
+.tavern-header img.brand-icon{display:block;width:50px;height:55px;flex:0 0 auto;padding:0;background:none;border:0;box-shadow:none;border-radius:0;object-fit:contain;image-rendering:pixelated;filter:drop-shadow(3px 3px #171410)}
+.tavern-header .brand .brand-wordmark{display:block;min-width:0}
+.brand .brand-name{display:block;font-size:25px;line-height:1.2;letter-spacing:.35px;color:#f5dfad;text-shadow:0 2px #1b1511}
+.tavern-header .brand small{margin-top:8px;font-size:12px;letter-spacing:.4px;line-height:1.5;color:#c1a276}
+.tavern-header .brand small b{font-weight:400;color:#e2bd7e}
+.brand-separator{margin:0 6px;color:#775333}
+.hero .hero-brand-line{letter-spacing:1px;font-size:10px}
+.brand-footer{letter-spacing:.4px}
+.credits-brand{display:flex;align-items:center;gap:14px;margin:28px 0 8px}
+.credits-brand img{width:48px;height:53px;image-rendering:pixelated}
+.credits-brand span{font-size:21px;color:#61452b}
+.credits-brand small{display:block;font-size:13px;letter-spacing:1px;color:#765b3b}
+@media(max-width:1100px){.tavern-header{gap:24px}.tavern-header nav{margin-left:auto}.header-welcome{display:none}.brand .brand-name{font-size:23px}}
+@media(max-width:640px){.tavern-header .brand{gap:11px}.tavern-header img.brand-icon{width:42px;height:47px}.brand .brand-name{font-size:22px;letter-spacing:0}.tavern-header .brand small{margin-top:6px;font-size:11px;letter-spacing:0}.brand-separator{margin:0 4px}.hero .hero-brand-line{font-size:10px;letter-spacing:.25px}.breadcrumb{font-size:10px}.breadcrumb span{margin:0 5px}.brand-footer{line-height:1.9}.credits-brand span{font-size:19px}}
+@media(max-width:360px){.brand .brand-name{font-size:20px}.tavern-header img.brand-icon{width:38px;height:43px}.tavern-header .brand small{font-size:10px}.breadcrumb{font-size:9px}}

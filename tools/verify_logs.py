@@ -140,20 +140,83 @@ def verify(path):
               and end["ranking"] == [], "ABORTED 結果不符")
         return f"{role} {gid} ABORTED（未成局）"
 
-    # 只核對此視角可以看到的原始動作。略過被伺服器明確拒絕的嘗試。
+    # BC ERROR 沒有 request_id。保留此區間中的送出嘗試，依錯誤碼與
+    # 可驗證的欄位問題關聯拒絕回覆；CHAT/PING/PONG 穿插不代表前一動作被接受。
+    def matches_error(message, code, expected_kind, turn, actor, sender):
+        t = message.get("type")
+        fields = {"COMMIT": {"commit": str}, "GUESS": {"turn_id": int, "guess": str},
+                  "FEEDBACK": {"turn_id": int, "a": int, "b": int},
+                  "REVEAL": {"secret": str, "salt": str}, "CHAT": {"text": str}}
+        if code == "BAD_FIELD":
+            if t in ("PING", "PONG"):
+                return "nonce" in message and not isinstance(message["nonce"], str)
+            return t in fields and any(type(message.get(k)) is not typ for k, typ in fields[t].items())
+        if code == "INVALID_VALUE":
+            if t == "GUESS":
+                return isinstance(message.get("guess"), str) and not bc.valid_number(message["guess"])
+            if t == "FEEDBACK":
+                return bc.is_int(message.get("a")) and bc.is_int(message.get("b")) and (message["a"], message["b"]) not in bc.VALID_FEEDBACK
+            if t == "COMMIT":
+                return isinstance(message.get("commit"), str) and not bc.HEX64_RE.fullmatch(message["commit"])
+            if t == "REVEAL":
+                return isinstance(message.get("secret"), str) and isinstance(message.get("salt"), str) and not (bc.valid_number(message["secret"]) and bc.HEX32_RE.fullmatch(message["salt"]))
+            if t == "CHAT":
+                return isinstance(message.get("text"), str) and not bc.valid_text(message["text"], 1, 200)
+            return False
+        if code == "UNKNOWN_TYPE":
+            return t not in {"HELLO", "COMMIT", "GUESS", "FEEDBACK", "REVEAL", "CHAT", "PING", "PONG", "BYE"}
+        if code == "DUPLICATE":
+            return t in ("COMMIT", "FEEDBACK", "REVEAL")
+        if code == "STALE_TURN":
+            return (t in ("GUESS", "FEEDBACK") and turn is not None
+                    and bc.is_int(message.get("turn_id")) and message["turn_id"] != turn)
+        if code == "NOT_YOUR_TURN":
+            return t == "GUESS" and actor is not None and sender != actor
+        if code == "UNEXPECTED":
+            # A different game action is incompatible with the current phase.
+            # Same-kind duplicate GUESS is handled separately against the
+            # accepted public guess; do not discard its first valid submission.
+            return t in ("HELLO", "COMMIT", "GUESS", "FEEDBACK", "REVEAL") and t != expected_kind
+        return False
+
     def actions(begin, stop, kind):
-        found = {}
+        attempts, pending, rejected = [], {}, set()
+        context = rows[begin]["msg"]
+        turn, actor = context.get("turn_id"), context.get("guesser")
         for i in range(begin + 1, stop):
             r = rows[i]
-            if r["dir"] != incoming or r["msg"].get("type") != kind:
+            message = r["msg"]
+            peer = r["peer"]
+            if r["dir"] == incoming:
+                pending.setdefault(peer, []).append((i, message))
+                if message.get("type") == kind:
+                    attempts.append((i, peer, message))
+            elif message.get("type") == "ERROR" and message.get("code") != "TIMEOUT":
+                possible = [(j, m) for j, m in pending.get(peer, [])
+                            if matches_error(m, message.get("code"), kind, turn, actor,
+                                             me if client else peer)]
+                if not possible and message.get("code") == "UNEXPECTED" and kind == "GUESS":
+                    # GUESS has no DUPLICATE error: a second otherwise valid
+                    # guess receives UNEXPECTED. Keep the first one, reject
+                    # only a later same-turn retry. Missing correlation remains
+                    # an error in the caller rather than silently dropping it.
+                    guesses = [(j, m) for j, m in pending.get(peer, [])
+                               if m.get("type") == "GUESS" and m.get("turn_id") == turn]
+                    if len(guesses) > 1:
+                        possible = [guesses[-1]]
+                if possible:
+                    # Replies preserve processing order. DUPLICATE instead
+                    # identifies the later retry, not its first accepted send.
+                    j, _ = possible[-1] if message.get("code") == "DUPLICATE" else possible[0]
+                    rejected.add(j)
+                    pending[peer] = [(k, m) for k, m in pending[peer] if k != j]
+        found = {}
+        for i, peer, message in attempts:
+            if i in rejected:
                 continue
-            nxt = rows[i+1]
-            if (nxt["peer"] == r["peer"] and nxt["dir"] != incoming
-                    and nxt["msg"].get("type") == "ERROR" and nxt["msg"]["code"] != "TIMEOUT"):
-                continue
-            p = me if client else r["peer"]
+            p = me if client else peer
             check(p not in found, f"第 {i+1} 行重複 {kind}")
-            found[p] = r["msg"]
+            found[p] = message
         return found
 
     pos = 1

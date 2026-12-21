@@ -208,6 +208,18 @@ class BridgeTests(unittest.IsolatedAsyncioTestCase):
                     self.assertIn(custom, avatars.values())
                     self.assertIn(DEFAULT, avatars.values())
                     self.assertIsNone(other_hub.hosted)
+                    walk = await until(other_ws, lambda d: d["event"] == "walk" and d.get("online") and len(d.get("positions", {})) == 2)
+                    my_peer = next(iter(self.hub.peers))
+                    async def wait_for_walk_connection():
+                        while not my_peer.walk_socket or my_peer.walk_socket.closed:
+                            await asyncio.sleep(.02)
+                    await asyncio.wait_for(wait_for_walk_connection(), 4)
+                    my_player = my_peer.client.me
+                    start = walk["positions"][my_player]
+                    await asyncio.sleep(.12)
+                    await self.ws.send_json({"op": "move", "x": start["x"] + 16, "y": start["y"], "direction": "right", "moving": True})
+                    moved = await until(other_ws, lambda d: d["event"] == "walk" and d.get("positions", {}).get(my_player, {}).get("x") == start["x"] + 16)
+                    self.assertTrue(moved["positions"][my_player]["moving"])
                     other_player = next(iter(other_hub.peers)).client.me
                     await self.ws.send_json({"op": "action", "kind": "interaction", "action": "cheers", "target": other_player})
                     synced = await until(other_ws, lambda d: d["event"] == "protocol" and d["message"]["type"] == "CHAT")

@@ -56,8 +56,8 @@ class AvatarCatalogTests(unittest.TestCase):
                 data = (ROOT / relative).read_bytes()
                 self.assertEqual(data[:8], b"\x89PNG\r\n\x1a\n")
                 width, height = struct.unpack(">II", data[16:24])
-                self.assertGreaterEqual(width, 64)
-                self.assertGreaterEqual(height, 192)
+                self.assertGreaterEqual(width, 576)  # Nine walk frames.
+                self.assertGreaterEqual(height, 256)  # Four directions.
                 self.assertEqual(credits[relative]["sha256"], hashlib.sha256(data).hexdigest())
                 self.assertTrue(credits[relative]["authors"])
                 self.assertTrue(credits[relative]["selected_license"])

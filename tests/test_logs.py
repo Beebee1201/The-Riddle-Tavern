@@ -1,5 +1,6 @@
 """Use an actual TCP game, then edit individual records to test the offline checker."""
 import asyncio
+import copy
 import json
 import tempfile
 import unittest
@@ -104,3 +105,58 @@ class LogTests(unittest.IsolatedAsyncioTestCase):
         self.rows.insert(0, dict(ts=1, dir="recv", peer=peer, msg=bc.raw_message(b"x" * 5000)))
         self.save()
         self.assertIn("MAX_TURNS", verify(self.path))
+
+    def test_rejected_guess_can_have_chat_ping_or_pong_before_error(self):
+        path = next(p for p in self.clients.glob("*.jsonl") if any(
+            r["dir"] == "send" and r["msg"].get("type") == "GUESS"
+            for r in map(json.loads, p.read_text(encoding="utf-8").splitlines())))
+        original = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
+        me = next(r["msg"]["player_id"] for r in original if r["msg"].get("type") == "WELCOME")
+        other = "p2" if me == "p1" else "p1"
+        at = next(i for i, r in enumerate(original) if r["dir"] == "send" and r["msg"].get("type") == "GUESS")
+        bad = copy.deepcopy(original[at])
+        bad["msg"]["guess"] = "1123"
+        def row(direction, message):
+            return dict(ts=bad["ts"], dir=direction, peer="server", msg=message)
+        error = row("recv", dict(type="ERROR", code="INVALID_VALUE", fatal=False, message="重複數字"))
+        side_channels = [
+            [row("recv", {"type": "CHAT", "from": other, "text": "hello"})],
+            [row("recv", dict(type="PING", nonce="ping")), row("send", dict(type="PONG", nonce="ping"))],
+            [row("send", dict(type="PING", nonce="pong")), row("recv", dict(type="PONG", nonce="pong"))],
+        ]
+        for noise in side_channels:
+            with self.subTest(noise=noise):
+                rows = original[:at] + [bad] + noise + [error] + original[at:]
+                path.write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
+                self.assertIn("MAX_TURNS", verify(path))
+
+    def test_chat_error_does_not_reject_an_inflight_valid_guess(self):
+        path = next(p for p in self.clients.glob("*.jsonl") if any(
+            r["dir"] == "send" and r["msg"].get("type") == "GUESS"
+            for r in map(json.loads, p.read_text(encoding="utf-8").splitlines())))
+        original = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
+        at = next(i for i, r in enumerate(original) if r["dir"] == "send" and r["msg"].get("type") == "GUESS")
+        chat = dict(ts=original[at]["ts"], dir="send", peer="server", msg=dict(type="CHAT", text=""))
+        error = dict(ts=chat["ts"], dir="recv", peer="server",
+                     msg=dict(type="ERROR", code="INVALID_VALUE", fatal=False, message="聊天不可為空"))
+        rows = original[:at] + [chat, original[at], error] + original[at+1:]
+        path.write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
+        self.assertIn("MAX_TURNS", verify(path))
+
+    def test_late_stale_or_wrong_phase_request_keeps_accepted_guess(self):
+        path = next(p for p in self.clients.glob("*.jsonl") if any(
+            r["dir"] == "send" and r["msg"].get("type") == "GUESS"
+            for r in map(json.loads, p.read_text(encoding="utf-8").splitlines())))
+        original = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
+        at = next(i for i, r in enumerate(original) if r["dir"] == "send" and r["msg"].get("type") == "GUESS")
+        for request, code in [
+                ({"type": "GUESS", "turn_id": 0, "guess": "1234"}, "STALE_TURN"),
+                ({"type": "COMMIT", "commit": "a" * 64}, "UNEXPECTED"),
+                (copy.deepcopy(original[at]["msg"]), "UNEXPECTED")]:
+            with self.subTest(request=request, code=code):
+                late = dict(ts=original[at]["ts"], dir="send", peer="server", msg=request)
+                error = dict(ts=late["ts"], dir="recv", peer="server",
+                             msg=dict(type="ERROR", code=code, fatal=False, message="rejected"))
+                rows = original[:at+1] + [late, error] + original[at+1:]
+                path.write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
+                self.assertIn("MAX_TURNS", verify(path))

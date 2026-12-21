@@ -1,0 +1,12 @@
+[Unit]
+Description=Check public website log budget and free disk space
+After=riddle-tavern-web.service
+
+[Service]
+Type=oneshot
+Environment=RIDDLE_LOG_DIR=/var/log/riddle-tavern-web
+ExecStart=/usr/bin/python3 -I -B /opt/riddle-tavern-web/current/deploy/oci/check_storage.py --stop --web
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
