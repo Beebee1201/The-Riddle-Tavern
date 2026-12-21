@@ -293,7 +293,7 @@ python test-results/spec-audit/audit.py
 | 原版頂層常數與格式限制 | 全部相同，包括 `BC/1.0`、5040、4096、HELLO 時限、錯誤上限、待送佇列上限、合法回報集合、數字及雜湊格式的正規表示式。 |
 | 原版必要命令宣告 | 20 個 `add_parser/add_argument` AST 宣告均保留，含 server/client/ai、必要選項、型別與預設值。另有 ui、directory 與 client-log-dir 的附加宣告。 |
 | 原版與現版明確建構的 BC 訊息 | 帶有字面值 type 的 JSON 物件，其訊息類型與欄位集合相同。此檢查針對靜態模板，不能單獨證明所有執行時內容與時序。 |
-| 遊戲核心及欄位驗證 | `Server.run_game/collect_reveals/serve/start_console/on_hello/on_commit/on_feedback/on_reveal/on_chat`、`score/valid_number/valid_text/is_int/decode_line/make_commit/verify_reveal/compute_ranking`、`Client.commit_secret`、AI 的猜測與承諾及回報函式，AST 均與老師原版相同。其他有改動的方法已逐項列於上表。 |
+| 遊戲核心及欄位驗證 | `Server.run_game/collect_reveals/serve/on_hello/on_commit/on_feedback/on_reveal/on_chat`、`score/valid_number/valid_text/is_int/decode_line/make_commit/verify_reveal/compute_ranking`、`Client.commit_secret`、AI 的猜測與承諾及回報函式，AST 均與老師原版相同。`Server.start_console()` 在這一輪比對時也相同，後續修正見第 10 節。 |
 | 原版自測案例 | 專案副本的 11 個原始 test_* 函式均相同。副本改過的連線建立、啟動探測及 main 清理不能算「原檔完全未改」。 |
 | 老師未修改的原版自測 | 直接執行課程資料夾的 bc_selftest.py，測專案版伺服器，**48/48 通過、0 略過**。結果位於 `test-results/teacher-check-20261221-170658/result.json`。原版工具在 Windows 收尾有 `Event loop is closed` 警告，測試結束碼為 0。 |
 | 老師原版 server ＋專案 AI | 直接啟動課程原版 server，另接專案版 AI，與原版內建 AI 對戰。第 11 回合 LAST_PLAYER 結束，伺服器日誌沒有 ERROR。輸出於上述 teacher-check 目錄的 `teacher-server/`。 |
@@ -302,3 +302,40 @@ python test-results/spec-audit/audit.py
 逐段比對、AST 檢查及實際對戰的結果，未發現本次修改自行新增 BC 訊息、改寫必要欄位、改動必要命令預設值，或另訂猜測、回報、淘汰、揭示及排名規則。有別於原版的錯誤處理與關閉行為，已在上表指出其 PDF 依據；介面與本機工具則標示為實作選擇。
 
 這是針對修改範圍的相容性核對。未執行的隱藏案例、其他作業系統、正式公開參考伺服器及真正跨組對局，不在本次驗證範圍。本機課程原版程式的互通紀錄不能冒充正式參考伺服器或跨組證據。前述「仍需另外完成的課程要求」持續適用。
+
+## 9. 回報確認視窗與揭示結果
+
+| 修改項目 | 規範依據 | 實作 |
+| --- | --- | --- |
+| 回報確認視窗跟隨回合狀態 | §5.4.4（第 7 頁）要求修改回報後再次確認。§6.4.4（第 9 頁）檢查逾時後是否收回輸入提示。 | `web/app.js` 將確認視窗綁定當次回報。逾時、回報提示被移除或連線結束時，視窗自動關閉。送出前再確認回報仍在期限內，避免舊視窗的操作送到後續回合。 |
+| 揭示失敗時更新座位狀態 | §5.4.6（第 7 頁）要求清楚顯示淘汰、揭示判定及名次。§12.3.9、§12.4.1（第 17 頁）規定揭示驗證失敗者改判為取消資格。 | `web/app.js` 依伺服器的 `REVEALED` 更新座位與存活清單，並用 `GAME_OVER` 的排名資料同步取消資格狀態。 |
+
+兩項修改皆在網頁端，沿用 BC/1.0 的伺服器訊息與裁判結果。
+
+用 Chrome 重跑兩場三人局。第一場確認回報逾時後視窗已關閉，其他玩家可繼續猜測，結算可直接看到排名。第二場確認在時限內仍可取消或確認修改回報，且揭示失敗後座位立即改為「取消資格」，結算時與排名一致。另連續完成兩場 AI 練習。四場共 14 份日誌通過驗證，瀏覽器未回報 JavaScript 錯誤。證據在 `test-results/gameplay-fixes/` 的 `browser-results.json` 和 `log-review.txt`。
+
+## 10. 命令列提早開局
+
+規範 §5.2（第 6 頁）與 §12.1.6（第 16 頁）規定，大廳人數到齊後自動開局，或由莊家在至少兩人加入後輸入 `start` 提早開局。
+
+`bc.py` 的 `Server.start_console()` 現在會在處理 `start` 時檢查階段和人數。只有在大廳且已有至少兩位玩家，才會設定提早開局。人數不足或對局已開始時，命令列會顯示提示並丟棄指令。第二人入座後，房主可以重新輸入 `start`。房間到齊仍會自動開局。此處理使用既有的開局流程與 `GAME_START` 訊息。
+
+新增測試先重現單人指令被保留的問題，修正後也確認對局進行中不受理 `start`。本機 TCP 測試開了一間四人房，確認 1／4 人時輸入的指令不會在 2／4 人時觸發，重新輸入後才發出 `GAME_START`。全套自動測試 **38/38 通過**。結果存於 `test-results/gameplay-fixes/` 的 `cli-start-smoke.txt` 與 `cli-start-unittest.txt`。
+
+## 11. 本機 DEMO 驗收
+
+在 Windows、Python 3.10.2 與 Chrome 上，以同時包含第 9、10 節修正的版本重新測試。網頁對局使用獨立的本機埠號，讓原本開著的房間可以繼續使用。
+
+| 測試情境 | 實際結果 |
+| --- | --- |
+| 網頁房主在四人房提早開局 | 1／4 人時按鈕停用。第二位真人加入後，房主可點「提早開始」。隨機產生的答案符合四位互異數字要求，重複數字會被擋下。成功猜中收到預填的 `4A0B`，兩位玩家自動揭示並看到排名。 |
+| 網頁房主與三位 AI | 4／4 人到齊後自動開局。真人完成設定答案、猜測與回報，對局第 9 回合結束，畫面顯示四位玩家的名次。 |
+| 三人局的逾時與揭示失敗 | 兩個情境各跑一局。回報逾時會關閉確認視窗，其他玩家繼續對局。揭示失敗後，座位立刻顯示「取消資格」，與最終排名一致。 |
+| 結算後重新開房 | 同一瀏覽器連續建立兩個真人加 AI 的雙人房，兩局都完成結算並可回到大廳。 |
+| 命令列 `start` | 1／4 人時輸入的指令已丟棄。入座達 2／4 人後仍留在大廳，再輸入才開局。 |
+
+- Chrome 共跑完 **6 局**，全數正常結算，瀏覽器未回報 JavaScript 錯誤。伺服器與玩家的 **22 份日誌均通過離線驗證**。
+- 專案自動測試 **38/38 通過**。以課程未修改的 `bc_selftest.py` 重測現版伺服器，**48/48 通過**，0 略過。
+- 「和 AI 練一局」使用固定埠號 `15040`。已有房間使用該埠時，先關閉原房間，或用「建立房間」選其他空閒埠號。本機瀏覽器測試在一批分頁關閉後出現一次 Windows 的連線重設訊息，後續開房與對局順利完成。
+
+上述結果涵蓋 Windows 本機網頁 DEMO，以及命令列提早開局。瀏覽器結果保存在 `test-results/demo-verified/browser-results.json`，日誌驗證在同目錄的 `log-review.txt`。專案自測與命令列檢查在 `test-results/demo-final/`，課程原版自測在 `test-results/demo-final-selftest/result.json`。

@@ -76,13 +76,27 @@ function toast(text, level='info') {
   if(level==='error'&&dialog){let inline=$('.dialog-error',dialog);if(!inline){inline=document.createElement('div');inline.className='dialog-error';inline.setAttribute('role','alert');dialog.append(inline);}inline.textContent=text;}
 }
 function send(d) { if(S.ws?.readyState===WebSocket.OPEN) S.ws.send(JSON.stringify(d)); else toast('本機服務尚未連上，請確認 Python 啟動器正在執行。','error'); }
-function confirmAction(title,text,ok='確認') {
+let feedbackConfirmation=null;
+function confirmAction(title,text,ok='確認',prompt=null) {
+  const dialog=$('#confirm-dialog');
+  if(dialog.open)return Promise.resolve(false);
   return new Promise(resolve=>{
-    const dialog=$('#confirm-dialog');$('#confirm-title').textContent=title;$('#confirm-text').textContent=text;$('#confirm-ok').textContent=ok;
+    $('#confirm-title').textContent=title;$('#confirm-text').textContent=text;$('#confirm-ok').textContent=ok;
     let settled=false;
-    const finish=value=>{if(settled)return;settled=true;dialog.close();$('#confirm-ok').onclick=null;$('#confirm-cancel').onclick=null;dialog.oncancel=null;resolve(value);};
+    const finish=value=>{
+      if(settled)return;
+      settled=true;
+      if(prompt)feedbackConfirmation=null;
+      dialog.close();
+      $('#confirm-ok').onclick=null;$('#confirm-cancel').onclick=null;dialog.oncancel=null;
+      resolve(value);
+    };
+    if(prompt)feedbackConfirmation={prompt,cancel:()=>finish(false)};
     $('#confirm-ok').onclick=()=>finish(true);$('#confirm-cancel').onclick=()=>finish(false);dialog.oncancel=e=>{e.preventDefault();finish(false);};dialog.showModal();
   });
+}
+function feedbackIsOpen(prompt) {
+  return S.connected&&S.prompt===prompt&&!prompt.submitted&&Date.now()/1000<prompt.expires;
 }
 function setView(view) {
   const changed=S.view!==view;
@@ -148,8 +162,17 @@ function onProtocol(m) {
       S.feedback=Object.fromEntries(m.results.map(r=>[r.player,`${r.a}A${r.b}B`]));
       for(const [field,status] of [['eliminated','GUESSED'],['forfeited','FORFEIT'],['disqualified','DQ']])for(const id of m[field]){S.statuses[id]=status;S.alive=S.alive.filter(p=>p!==id);}
       S.history.unshift(m);renderHistory();break;
-    case 'REVEALED':addHistoryEvent(`${nameOf(m.player)} 揭示 ${m.secret??'未提供'} · ${m.verdict}`);break;
-    case 'GAME_OVER':S.phase='OVER';S.guesser=null;S.prompt=null;renderRanking(m);addChat('system','本局結束，謝謝這一桌的好對手。');break;
+    case 'REVEALED':
+      if(m.verdict!=='OK'){
+        S.statuses[m.player]='DQ';
+        S.alive=S.alive.filter(id=>id!==m.player);
+      }
+      addHistoryEvent(`${nameOf(m.player)} 揭示 ${m.secret??'未提供'} · ${m.verdict}`);
+      break;
+    case 'GAME_OVER':
+      S.phase='OVER';S.guesser=null;S.prompt=null;
+      for(const row of m.ranking)if(row.status==='DQ')S.statuses[row.player]='DQ';
+      renderRanking(m);addChat('system','本局結束，謝謝這一桌的好對手。');break;
     case 'CHAT':addChat(nameOf(m.from),m.text);showTableBubble(m.from,m.text);break;
     case 'ERROR':toast(`${m.code}：${m.message}`, 'error');break;
   }
@@ -263,6 +286,7 @@ function showTableBubble(pid,text) {
 }
 function renderAction() {
   const node=$('#action-panel'),p=S.prompt;
+  if(feedbackConfirmation&&!feedbackIsOpen(feedbackConfirmation.prompt))feedbackConfirmation.cancel();
   if(!S.connected&&S.phase!=='OVER') {node.innerHTML='<div class="action-heading"><h3>連線已結束</h3></div><p>回到大廳加入下一局，或重新連線這個伺服器。</p><button class="text-button" id="back-lobby">回到大廳 ↗</button>';$('#back-lobby').onclick=()=>setView('lobby');return;}
   if(!p){
     let title='爐火正暖，先逛逛吧。',desc='等朋友的時候可以在酒館走走、聊天或打聲招呼。人數到齊後會自動開局。';
@@ -281,11 +305,30 @@ function renderAction() {
     if(!p.submitted&&S.view==='game'&&!document.querySelector('dialog[open]'))$('#number-value').focus({preventScroll:true});
   }else if(p.kind==='feedback'){
     node.innerHTML=`<div class="action-heading"><h3>對手猜了 ${esc(p.guess)}，請確認回報。</h3><span class="timer"></span></div><p>你的答案是 ${esc(S.secret)}，建議回報 ${p.a}A${p.b}B。修改數值後需要再次確認。</p><form class="action-form" id="feedback-form"><input id="feedback-a" type="number" min="0" max="4" value="${p.a}" aria-label="A 的數量" required ${disabled}><strong>A</strong><input id="feedback-b" type="number" min="0" max="4" value="${p.b}" aria-label="B 的數量" required ${disabled}><strong>B</strong><button class="primary" ${disabled}>${p.submitted?'已送出，等待中…':'確認回報 ✓'}</button></form>`;
-    $('#feedback-form').onsubmit=async e=>{e.preventDefault();const a=Number($('#feedback-a').value),b=Number($('#feedback-b').value);if(a+b>4||(a===3&&b===1))return toast('這個 A／B 組合不可能成立。','error');let confirmed=false;if(a!==p.a||b!==p.b){confirmed=await confirmAction('確認修改回報？',`實際是 ${p.a}A${p.b}B，你即將回報 ${a}A${b}B。不實回報會在驗證時被取消資格。`,'仍要送出');if(!confirmed)return;}send({op:'action',kind:'feedback',a,b,confirmed});};
+    $('#feedback-form').onsubmit=async e=>{
+      e.preventDefault();
+      if(!feedbackIsOpen(p))return;
+      const a=Number($('#feedback-a').value),b=Number($('#feedback-b').value);
+      if(a+b>4||(a===3&&b===1))return toast('這個 A／B 組合不可能成立。','error');
+      const modified=a!==p.a||b!==p.b;
+      if(modified&&!await confirmAction('確認修改回報？',`實際是 ${p.a}A${p.b}B，你即將回報 ${a}A${b}B。不實回報會在驗證時被取消資格。`,'仍要送出',p))return;
+      if(feedbackIsOpen(p))send({op:'action',kind:'feedback',a,b,confirmed:modified});
+    };
   }
   tick();
 }
-function tick(){const timer=$('.timer');if(!timer||!S.prompt)return;const seconds=Math.max(0,Math.ceil(S.prompt.expires-Date.now()/1000));timer.textContent=`${String(seconds).padStart(2,'0')} 秒`;timer.classList.toggle('urgent',seconds<=10);if(seconds===0&&!S.prompt.submitted){$$('input,button',$('#action-panel')).forEach(n=>n.disabled=true);timer.textContent='時間到';}}
+function tick(){
+  const timer=$('.timer'),p=S.prompt;
+  if(!timer||!p)return;
+  const seconds=Math.max(0,Math.ceil(p.expires-Date.now()/1000));
+  timer.textContent=`${String(seconds).padStart(2,'0')} 秒`;
+  timer.classList.toggle('urgent',seconds<=10);
+  if(seconds===0&&!p.submitted){
+    if(feedbackConfirmation)feedbackConfirmation.cancel();
+    $$('input,button',$('#action-panel')).forEach(n=>n.disabled=true);
+    timer.textContent='時間到';
+  }
+}
 function renderHistory(){const container=$('#history');if(!S.history.length){container.innerHTML='<div class="empty-history">每一次猜測，都會留下線索。</div>';return;}container.innerHTML=S.history.map(m=>m.note?`<div class="history-event">${esc(m.note)}</div>`:`<div class="history-row"><span class="history-turn">#${m.turn_id}</span><span>${esc(nameOf(m.guesser))}</span><span class="history-guess">${esc(m.guess||'跳過')}</span><div class="history-results">${m.results.map(r=>`<span>${esc(nameOf(r.player))} · ${r.a}A${r.b}B</span>`).join('')||'<span>本回合沒有回報</span>'}${m.eliminated.map(id=>`<span>${esc(nameOf(id))} 被猜中</span>`).join('')}${m.forfeited.map(id=>`<span>${esc(nameOf(id))} 棄權</span>`).join('')}${m.disqualified.map(id=>`<span>${esc(nameOf(id))} 取消資格</span>`).join('')}</div></div>`).join('');}
 function addHistoryEvent(note){S.history.unshift({note});renderHistory();}
 function renderRanking(m){const node=$('#ranking');node.hidden=false;node.className='ranking';node.innerHTML=`<h2>✦ 這一桌的成績單</h2>${m.ranking.map(r=>`<div class="ranking-row"><strong>${r.rank??'—'}</strong><span>${esc(nameOf(r.player))}${r.player===S.me?' · 你':''}</span><small>${{SURVIVOR:'存活到最後',GUESSED:'被猜中',FORFEIT:'棄權',DQ:'取消資格'}[r.status]||esc(r.status)}</small></div>`).join('')}${m.reason==='ABORTED'?'<p>有效玩家不足，本局未成立。</p>':''}`;}
