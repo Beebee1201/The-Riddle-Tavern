@@ -29,7 +29,6 @@ class BrowserClient(bc.Client):
         self.game_id = None
         self.phase = "CONNECTING"
         self.last_turn = 0
-        self.logf = None
         self.last_interaction = -float("inf")
 
     def emit(self, event, **data):
@@ -39,38 +38,19 @@ class BrowserClient(bc.Client):
         # Structured messages drive the UI; don't expose secret-bearing console text.
         pass
 
-    def log(self, direction, message, raw_json=None):
-        if self.logf:
-            self.logf.write(bc.encode_log(direction, "server", message, raw_json))
-            self.logf.flush()
-
-    async def send(self, msg):
-        await super().send(msg)
-        self.log("send", msg)
+    def log_warning(self, exc):
+        self.emit("notice", level="error", text=f"無法儲存玩家日誌：{exc}")
 
     async def run(self):
         try:
             self.reader, self.writer = await asyncio.wait_for(
                 asyncio.open_connection(self.a.host, self.a.port, limit=bc.MAX_LINE), 8)
             self.connected = True
-            folder = ROOT / "client-logs"
-            folder.mkdir(exist_ok=True)
-            self.logf = (folder / f"{time.strftime('%Y%m%d-%H%M%S')}-{secrets.token_hex(4)}.jsonl").open("w", encoding="utf-8")
+            self.open_log(ROOT / "client-logs")
             self.emit("connection", connected=True, host=self.a.host, port=self.a.port)
             await self.send({"type": "HELLO", "protocol": bc.PROTOCOL, "name": self.a.name,
                              "team": self.a.team, "kind": "human", "software": "BC-Club/1.0"})
-            while not self.finished:
-                raw = await self.reader.readline()
-                if not raw:
-                    break
-                if len(raw) > bc.MAX_LINE:
-                    raise ValueError("伺服器傳來過長的訊息")
-                m, err = bc.decode_line(raw)
-                if err:
-                    raise ValueError("伺服器傳來無法解析的訊息")
-                if m is not None:
-                    self.log("recv", m, raw_json=raw)
-                    await self.handle(m)
+            await self.receive_messages()
         except asyncio.CancelledError:
             raise
         except Exception as exc:
@@ -78,9 +58,7 @@ class BrowserClient(bc.Client):
         finally:
             self.connected = False
             self.clear_prompt()
-            if self.logf:
-                self.logf.close()
-                self.logf = None
+            self.close_log()
             if self.task and not self.task.done():
                 self.task.cancel()
             if hasattr(self, "writer"):
@@ -111,9 +89,11 @@ class BrowserClient(bc.Client):
 
     async def handle(self, m):
         t = m["type"]
+        if t == "LOBBY" and self.phase not in ("CONNECTING", "LOBBY"):
+            return
         if t == "WELCOME" and not bc.VERSION_RE.fullmatch(str(m.get("protocol", ""))):
             raise ValueError("伺服器協定版本不支援")
-        if t in ("COMMITS", "TURN", "TURN_RESULT", "REVEAL_REQUEST", "GAME_OVER"):
+        if t in ("COMMITS", "TURN", "GUESS_MADE", "TURN_RESULT", "REVEAL_REQUEST", "GAME_OVER"):
             self.clear_prompt()
         if t == "GAME_START":
             self.phase, self.game_id = "COMMIT", m["game_id"]
@@ -133,7 +113,7 @@ class BrowserClient(bc.Client):
         if t == "ERROR":
             if m.get("fatal"):
                 self.finished = True
-            elif self.prompt:
+            elif self.prompt and self.prompt.get("submitted") and m.get("code") in ("BAD_FIELD", "INVALID_VALUE"):
                 self.prompt.pop("submitted", None)
                 self.emit("prompt", prompt=self.prompt)
         if t == "WELCOME":

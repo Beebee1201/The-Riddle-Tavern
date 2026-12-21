@@ -122,11 +122,12 @@ function onProtocol(m) {
   switch(m.type) {
     case 'WELCOME':S.me=m.player_id;S.avatars[S.me]=S.profile.avatar;$('#game-identity').textContent=`你是 ${m.player_id}`;addChat('system','已加入房間，打聲招呼吧。');break;
     case 'LOBBY':S.players=Object.fromEntries(m.players.map(p=>[p.id,p]));S.order=m.players.map(p=>p.id);S.capacity=m.max_players;S.alive=[...S.order];S.phase='LOBBY';break;
-    case 'GAME_START':S.players=Object.fromEntries(m.players.map(p=>[p.id,p]));S.order=m.order;S.alive=[...m.order];S.capacity=m.order.length;S.phase='COMMIT';addChat('system','遊戲開始！請設定秘密數字。');break;
+    case 'GAME_START':S.players=Object.fromEntries(m.players.map(p=>[p.id,p]));S.order=m.order;S.alive=[...m.order];S.capacity=m.order.length;S.phase='COMMIT';addChat('system','遊戲開始！請設定自己的答案。');break;
     case 'COMMITS':S.order=m.order;S.alive=[...m.order];break;
-    case 'TURN':S.phase='PLAY';S.turn=m.turn_id;S.guesser=m.guesser;S.alive=m.alive;S.feedback={};break;
+    case 'TURN':S.phase='PLAY';S.turn=m.turn_id;S.guesser=m.guesser;S.currentGuess=null;S.alive=m.alive;S.feedback={};break;
     case 'GUESS_MADE':S.currentGuess=m.guess;break;
     case 'TURN_RESULT':
+      S.currentGuess=null;
       S.feedback=Object.fromEntries(m.results.map(r=>[r.player,`${r.a}A${r.b}B`]));
       for(const [field,status] of [['eliminated','GUESSED'],['forfeited','FORFEIT'],['disqualified','DQ']])for(const id of m[field]){S.statuses[id]=status;S.alive=S.alive.filter(p=>p!==id);}
       S.history.unshift(m);renderHistory();break;
@@ -137,7 +138,7 @@ function onProtocol(m) {
   }
   renderSeats();renderGameHeading();
   // The Python bridge sends the authoritative prompt separately.
-  if(['LOBBY','TURN','TURN_RESULT','GAME_OVER'].includes(m.type))renderAction();
+  if(['LOBBY','TURN','GUESS_MADE','TURN_RESULT','GAME_OVER'].includes(m.type))renderAction();
 }
 function renderProfile() {
   $('#profile-name').textContent=S.profile.name || '新朋友';$('#profile-team').textContent=S.profile.name?`${S.profile.team} · 酒館旅人`:'準備好加入酒館了嗎？';
@@ -168,10 +169,10 @@ function renderHost() {
   $('#close-room-button').textContent=S.host.phase==='OVER'?'結束並關閉房間':'關閉房間';
 }
 function renderGameHeading() {
-  const labels={LOBBY:'等待中',COMMIT:'設定秘密',PLAY:'對局中',END:'揭示驗證',OVER:'本局結束'};
+  const labels={LOBBY:'等待中',COMMIT:'設定答案',PLAY:'對局中',END:'揭示驗證',OVER:'本局結束'};
   $('#game-phase').textContent=labels[S.phase]||'連線中';$('#turn-label').textContent=`ROUND ${String(S.turn).padStart(2,'0')}`;
   $('#game-title').textContent=S.roomTitle;
-  $('#game-subtitle').textContent=S.phase==='LOBBY'?'找到自己的位置，人數到齊就開始。':S.phase==='COMMIT'?'把你的四位秘密藏好。':S.phase==='OVER'?'這一局的每個猜測，都有了答案。':`第 ${S.turn} 回合 · ${nameOf(S.guesser)} 正在出招`;
+  $('#game-subtitle').textContent=S.phase==='LOBBY'?'找到自己的位置，人數到齊就開始。':S.phase==='COMMIT'?'請設定四位數的答案。':S.phase==='OVER'?'這一局的每個猜測，都有了答案。':`第 ${S.turn} 回合 · ${nameOf(S.guesser)} 正在出招`;
 }
 function renderSeats() {
   const capacity=S.capacity||6, ids=S.order.filter(id=>S.players[id]);
@@ -184,7 +185,7 @@ function renderSeats() {
   $('#seats').innerHTML=Array.from({length:6},(_,i)=>{
     const id=ids[i];if(!id)return `<div class="seat empty ${i>=capacity?'closed':''}"><span>${i>=capacity?'－':'＋'}</span><small>${i>=capacity?'本桌未開放':'等候旅人入座'}</small></div>`;
     const p=S.players[id],status=S.statuses[id],isMe=id===S.me, current=id===S.guesser&&S.phase==='PLAY'&&!status;
-    const label=status?({GUESSED:'被猜中',FORFEIT:'已棄權',DQ:'取消資格'}[status]):current?'正在喊數':p.kind==='ai'?'AI 玩家':'已入座';
+    const label=status?({GUESSED:'被猜中',FORFEIT:'已棄權',DQ:'取消資格'}[status]):current?'正在猜數字':p.kind==='ai'?'AI 玩家':'已入座';
     return `<article data-player-id="${esc(id)}" class="seat ${isMe?'me':''} ${status?'out':''} ${current?'current':''}"><span class="seat-label">SEAT ${String(i+1).padStart(2,'0')}</span><span class="seat-status">${label}</span><div class="seat-bubble" hidden></div><button class="seat-avatar-button" data-select-player="${esc(id)}" aria-label="${isMe?'調整我的造型':`向 ${esc(p.name)} 互動`}" ${isMe?'':'aria-pressed="false"'}><canvas width="64" height="64" data-player="${esc(id)}" aria-hidden="true"></canvas></button><h3 title="${esc(p.name)}">${esc(p.name)}${isMe?' · 你':''}</h3><small>${esc(p.team)} · ${S.avatars[id]?'自訂造型':'酒館造型'}</small><div class="seat-feedback">${esc(S.feedback[id]||'')}</div></article>`;
   }).join('');
   $$('canvas[data-player]').forEach(c=>drawAvatar(c,S.avatars[c.dataset.player]||DEFAULT));
@@ -245,19 +246,20 @@ function renderAction() {
   if(!p){
     let title='好對手，值得等一下。',desc='等待其他玩家入座。人數到齊後會自動開局。';
     if(S.phase==='PLAY'){title=S.statuses[S.me]?'換個角度，看這一局。':`等待 ${nameOf(S.guesser)} 的下一步`;desc=S.statuses[S.me]?'你已離場，仍可觀看對局與聊天。':'仔細看每個人的回報，別人的猜測也是你的線索。';}
-    if(S.phase==='COMMIT'){title='大家正在藏好秘密。';desc='秘密數字不會在揭示前傳送給伺服器。';}
+    if(S.phase==='PLAY'&&S.guesser===S.me&&!S.statuses[S.me]){title=S.currentGuess?`你猜了 ${S.currentGuess}`:'等待回合更新';desc=S.currentGuess?'等待其他玩家回報。':'請稍候。';}
+    if(S.phase==='COMMIT'){title='等待其他玩家設定答案。';desc='揭示前，伺服器只會收到承諾值。';}
     if(S.phase==='OVER'){title='好局，謝謝招待。';desc='可回大廳找下一桌。再玩一局需要重新連線。';}
     node.innerHTML=`<div class="action-heading"><h3>${esc(title)}</h3></div><p>${esc(desc)}</p>`;return;
   }
   const disabled=p.submitted?'disabled':'';
   if(p.kind==='commit'||p.kind==='guess'){
     const commit=p.kind==='commit';
-    node.innerHTML=`<div class="action-heading"><h3>${commit?'先藏好，你的四位秘密。':'輪到你了，大膽出招。'}</h3><span class="timer"></span></div><p>${commit?'使用四個不重複的半形數字，第一位可以是 0。':'一次喊數，所有其他存活玩家都會回報。'}${S.secret&&!commit?` 你的秘密：${esc(S.secret)}`:''}</p><form class="action-form" id="number-form"><input class="number-input" id="number-value" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" minlength="4" placeholder="0 2 7 5" aria-label="${commit?'秘密數字':'猜測數字'}" required ${disabled}><button class="primary" ${disabled}>${p.submitted?'已送出，等待中…':commit?'藏好秘密 ✓':'送出猜測 ↗'}</button>${commit?`<button class="text-button" type="button" id="random-number" ${disabled}>隨機產生</button>`:''}</form>`;
+    node.innerHTML=`<div class="action-heading"><h3>${commit?'請設定自己的答案。':'輪到你猜數字了。'}</h3><span class="timer"></span></div><p>${commit?'使用四個不重複的半形數字，第一位可以是 0。':'每猜一次，其他存活玩家都會回報。'}${S.secret&&!commit?` 你的答案為 ${esc(S.secret)}`:''}</p><form class="action-form" id="number-form"><input class="number-input" id="number-value" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" minlength="4" placeholder="0 2 7 5" aria-label="${commit?'自己的答案':'猜測數字'}" required ${disabled}><button class="primary" ${disabled}>${p.submitted?'已送出，等待中…':commit?'確認答案 ✓':'送出猜測 ↗'}</button>${commit?`<button class="text-button" type="button" id="random-number" ${disabled}>隨機產生</button>`:''}</form>`;
     $('#number-form').onsubmit=e=>{e.preventDefault();const val=$('#number-value').value;if(!validNumber(val))return toast('需要四個不重複的半形數字。','error');send({op:'action',kind:p.kind,value:val});};
     if(commit)$('#random-number').onclick=()=>{$('#number-value').value=randomNumber();};
     if(!p.submitted&&S.view==='game'&&!document.querySelector('dialog[open]'))$('#number-value').focus({preventScroll:true});
   }else if(p.kind==='feedback'){
-    node.innerHTML=`<div class="action-heading"><h3>對手喊了 ${esc(p.guess)}，你怎麼說？</h3><span class="timer"></span></div><p>你的秘密是 ${esc(S.secret)}，建議回報 ${p.a}A${p.b}B。修改數值後需要再次確認。</p><form class="action-form" id="feedback-form"><input id="feedback-a" type="number" min="0" max="4" value="${p.a}" aria-label="A 的數量" required ${disabled}><strong>A</strong><input id="feedback-b" type="number" min="0" max="4" value="${p.b}" aria-label="B 的數量" required ${disabled}><strong>B</strong><button class="primary" ${disabled}>${p.submitted?'已送出，等待中…':'確認回報 ✓'}</button></form>`;
+    node.innerHTML=`<div class="action-heading"><h3>對手猜了 ${esc(p.guess)}，請確認回報。</h3><span class="timer"></span></div><p>你的答案是 ${esc(S.secret)}，建議回報 ${p.a}A${p.b}B。修改數值後需要再次確認。</p><form class="action-form" id="feedback-form"><input id="feedback-a" type="number" min="0" max="4" value="${p.a}" aria-label="A 的數量" required ${disabled}><strong>A</strong><input id="feedback-b" type="number" min="0" max="4" value="${p.b}" aria-label="B 的數量" required ${disabled}><strong>B</strong><button class="primary" ${disabled}>${p.submitted?'已送出，等待中…':'確認回報 ✓'}</button></form>`;
     $('#feedback-form').onsubmit=async e=>{e.preventDefault();const a=Number($('#feedback-a').value),b=Number($('#feedback-b').value);if(a+b>4||(a===3&&b===1))return toast('這個 A／B 組合不可能成立。','error');let confirmed=false;if(a!==p.a||b!==p.b){confirmed=await confirmAction('確認修改回報？',`實際是 ${p.a}A${p.b}B，你即將回報 ${a}A${b}B。不實回報會在驗證時被取消資格。`,'仍要送出');if(!confirmed)return;}send({op:'action',kind:'feedback',a,b,confirmed});};
   }
   tick();

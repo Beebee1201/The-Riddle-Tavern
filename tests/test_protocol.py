@@ -53,6 +53,33 @@ class ServerProtocolTests(unittest.IsolatedAsyncioTestCase):
         self.assertLessEqual(len(raw), bc.MAX_LINE)
         return json.loads(raw)
 
+    async def test_error_limit_also_applies_to_fatal_error(self):
+        for last, code in [(b"?\n", "BAD_JSON"), (bc.encode({"type": "PING"}), "UNEXPECTED")]:
+            reader, writer = await self.connect(hello=False)
+            writer.write(b"?\n" * 20 + last)
+            await writer.drain()
+            for _ in range(20):
+                self.assertEqual((await self.receive(reader))["code"], "BAD_JSON")
+            self.assertEqual((await self.receive(reader))["code"], code)
+            final = await self.receive(reader)
+            self.assertEqual(final["code"], "TOO_MANY_ERRORS")
+            self.assertTrue(final["fatal"])
+            self.assertEqual(await asyncio.wait_for(reader.read(), 2), b"")
+
+    async def test_finish_closes_unregistered_connections_and_ignores_late_data(self):
+        waiting, writer = await self.connect(hello=False)
+        writer.write(b"?\n")
+        await self.receive(waiting)
+        player, _ = await self.connect()
+        self.server.finish("ABORTED", 0, [])
+        self.assertEqual((await self.receive(player))["type"], "GAME_OVER")
+        self.assertEqual(await asyncio.wait_for(waiting.read(), 2), b"")
+        late, _ = await self.connect(hello=False)
+        self.assertEqual(await asyncio.wait_for(late.read(), 2), b"")
+        self.server.phase = "LOBBY"
+        self.server.players = {}
+        await self.connect()
+
     async def test_unknown_large_number_is_ignored_and_logged_as_a_number(self):
         reader, writer = await self.connect()
         writer.write(b'{"type":"PING","extra":1e999}\n')
@@ -91,6 +118,30 @@ class ServerProtocolTests(unittest.IsolatedAsyncioTestCase):
         await writer.drain()
         self.assertEqual(await self.receive(reader), {"type": "PONG", "nonce": "still-connected"})
 
+    async def test_overlong_line_logged_before_error_without_waiting_for_lf(self):
+        for raw in (b"x" * bc.MAX_LINE + b"\n", b"x" * 5000):
+            reader, writer = await self.connect(hello=False)
+            writer.write(raw)
+            await writer.drain()
+            reply = await self.receive(reader)
+            self.assertEqual(reply["code"], "LINE_TOO_LONG")
+            self.assertTrue(reply["fatal"])
+            recv, send = [json.loads(line) for line in
+                          self.log_path.read_text(encoding="utf-8").splitlines()[-2:]]
+            self.assertEqual((recv["dir"], send["dir"]), ("recv", "send"))
+            self.assertEqual(recv["peer"], send["peer"])
+            self.assertEqual(recv["msg"], {"raw": "x" * bc.MAX_LINE + "…[截斷]"})
+            self.assertEqual(send["msg"], reply)
+            self.assertEqual(await reader.read(), b"")
+
+    async def test_exact_limit_is_inclusive_and_next_line_is_preserved(self):
+        reader, writer = await self.connect()
+        raw = b'{"type":"PING"}'.ljust(bc.MAX_LINE - 1) + b"\n"
+        writer.write(raw + b'{"type":"PING"}\r\n')
+        await writer.drain()
+        for _ in range(2):
+            self.assertEqual(await self.receive(reader), {"type": "PONG"})
+
     async def test_ping_and_pong_reject_non_string_nonce(self):
         reader, writer = await self.connect()
         for kind in ("PING", "PONG"):
@@ -110,20 +161,57 @@ class ServerProtocolTests(unittest.IsolatedAsyncioTestCase):
 
 
 class ClientProtocolTests(unittest.IsolatedAsyncioTestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.log_dir = Path(folder.name)
+
     async def run_client(self, client_type, messages):
         client = client_type(SimpleNamespace(host="127.0.0.1", port=5040,
-                                            name="測試者", team="TEST", quiet=False))
+                                            name="測試者", team="TEST", quiet=True,
+                                            client_log_dir=self.log_dir))
         client.on_start = Mock()
         client.show = Mock()
-        reader = asyncio.StreamReader()
+        reader = asyncio.StreamReader(limit=bc.MAX_LINE)
         for message in messages:
-            reader.feed_data(bc.encode(message))
+            reader.feed_data(message if isinstance(message, bytes) else bc.encode(message))
         reader.feed_eof()
         writer = Mock(drain=AsyncMock(), wait_closed=AsyncMock())
         with patch("bc.asyncio.open_connection", new=AsyncMock(return_value=(reader, writer))):
             await client.run()
         sent = [json.loads(call.args[0]) for call in writer.write.call_args_list]
         return client, writer, sent
+
+    async def test_cli_roles_log_each_connection_once_even_when_quiet(self):
+        for role in (bc.HumanClient, bc.AIClient):
+            messages = [{"type": "WELCOME", "protocol": "BC/1.0", "player_id": "p1"},
+                        {"type": "PING", "nonce": "測試"}, {"type": "GAME_OVER",
+                         "reason": "ABORTED", "turns": 0, "ranking": []}]
+            client, _, sent = await self.run_client(role, messages)
+            path, = self.log_dir.glob(f"*{client.kind}*.jsonl")
+            rows = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
+            self.assertTrue(all(r["peer"] == "server" for r in rows))
+            self.assertEqual([r["msg"] for r in rows if r["dir"] == "recv"], messages)
+            self.assertEqual([r["msg"] for r in rows if r["dir"] == "send"], sent)
+            self.assertIsNone(client.logf)
+        self.assertEqual(len(list(self.log_dir.iterdir())), 2)
+
+    async def test_invalid_and_overlong_server_input_are_logged(self):
+        for role, raw in [(bc.AIClient, b"bad\n"), (bc.HumanClient, b"x" * 5000)]:
+            client, _, sent = await self.run_client(role, [raw])
+            self.assertEqual(len(sent), 1)
+            path, = self.log_dir.glob(f"*{client.kind}*.jsonl")
+            record = json.loads(path.read_text(encoding="utf-8").splitlines()[-1])
+            self.assertEqual(record["dir"], "recv")
+            self.assertEqual(record["msg"], bc.raw_message(raw))
+
+    async def test_unwritable_log_does_not_stop_a_player(self):
+        self.log_dir = self.log_dir / "occupied"
+        self.log_dir.touch()
+        with patch("bc.sys.stderr") as stderr:
+            _, _, sent = await self.run_client(bc.AIClient, [{"type": "PING"}])
+            self.assertTrue(stderr.write.called)
+            self.assertEqual(sent[-1], {"type": "PONG"})
 
     async def test_cli_roles_reject_unsupported_major_before_processing_more_messages(self):
         for client_type in (bc.HumanClient, bc.AIClient):

@@ -2,6 +2,7 @@
 __pycache__/
 logs/
 client-logs/
+bot-logs/
 data/
 test-results/
 .pytest_cache/

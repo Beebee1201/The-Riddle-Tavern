@@ -27,6 +27,7 @@ import threading
 import time
 import unicodedata
 import uuid
+from pathlib import Path
 
 # ---------------------------------------------------------------------------
 # 協定常數與共用函式
@@ -115,6 +116,21 @@ def decode_line(raw: bytes):
     return msg, None
 
 
+async def read_line(reader):
+    """保留超長行的開頭。所有呼叫端都以 MAX_LINE 建立 reader，超限後直接關閉連線。"""
+    try:
+        return await reader.readuntil(b"\n")
+    except asyncio.IncompleteReadError as exc:
+        return exc.partial
+    except asyncio.LimitOverrunError:
+        return await reader.readexactly(MAX_LINE + 1)
+
+
+def raw_message(raw):
+    text = raw[:MAX_LINE].decode("utf-8", "replace")
+    return {"raw": text + ("…[截斷]" if len(raw) > MAX_LINE else "")}
+
+
 def verify_reveal(commit, records, secret, salt):
     """依承諾值與公開回報紀錄判定揭示結果，回傳 (verdict, bad_turns)。"""
     if secret is None or salt is None:
@@ -192,11 +208,10 @@ class Conn:
     def error(self, code, message, fatal=False):
         self.errors += 1
         self.send({"type": "ERROR", "code": code, "message": message, "fatal": fatal})
-        if fatal:
-            self.close()
-        elif self.errors > MAX_ERRORS:
+        if self.errors > MAX_ERRORS:
             self.send({"type": "ERROR", "code": "TOO_MANY_ERRORS",
                        "message": "累積錯誤過多，連線即將關閉", "fatal": True})
+        if fatal or self.errors > MAX_ERRORS:
             self.close()
 
     def close(self):
@@ -271,6 +286,9 @@ class Server:
     # ----- 連線處理 -----
     async def handle_conn(self, reader, writer):
         conn = Conn(self, reader, writer)
+        if self.phase == "OVER":
+            conn.close()
+            return
         self.conns.add(conn)
         loop = asyncio.get_running_loop()
         deadline = loop.time() + HELLO_TIMEOUT
@@ -278,26 +296,24 @@ class Server:
             while not conn.closed:
                 try:
                     if conn.player is None:
-                        raw = await asyncio.wait_for(reader.readline(),
+                        raw = await asyncio.wait_for(read_line(reader),
                                                      max(0.01, deadline - loop.time()))
                     else:
-                        raw = await reader.readline()
+                        raw = await read_line(reader)
                 except asyncio.TimeoutError:
                     conn.error("TIMEOUT", "未在時限內送出 HELLO", fatal=True)
                     break
-                except ValueError:
-                    conn.error("LINE_TOO_LONG", f"單行訊息超過 {MAX_LINE} 位元組", fatal=True)
-                    break
                 except (ConnectionError, OSError):
                     break
-                if not raw:
+                if conn.closed or not raw:
                     break
                 if len(raw) > MAX_LINE:
+                    self.log("recv", conn.label(), raw_message(raw))
                     conn.error("LINE_TOO_LONG", f"單行訊息超過 {MAX_LINE} 位元組", fatal=True)
                     break
                 msg, err = decode_line(raw)
                 self.log("recv", conn.label(), msg if msg is not None
-                         else {"raw": raw.decode("utf-8", "replace")},
+                         else raw_message(raw),
                          raw_json=raw if msg is not None else None)
                 if err:
                     conn.error(err, "無法解析為含 type 欄位的 JSON 物件")
@@ -394,9 +410,9 @@ class Server:
         elif t != self.turn_id:
             conn.error("STALE_TURN", f"目前回合為 {self.turn_id}")
         elif p.pid != self.guesser:
-            conn.error("NOT_YOUR_TURN", f"本回合喊數者為 {self.guesser}")
+            conn.error("NOT_YOUR_TURN", f"本回合輪到玩家 {self.guesser}")
         elif not self.guess_open:
-            conn.error("UNEXPECTED", "本回合已不接受喊數")
+            conn.error("UNEXPECTED", "本回合已不接受猜測")
         elif not valid_number(g):
             conn.error("INVALID_VALUE", "guess 須為四個互異的數字")
         else:
@@ -631,8 +647,9 @@ class Server:
         for row in rows:
             p = self.players[row["player"]]
             self.say(f"  名次 {row['rank']}  {p.pid} {p.name:<10} {row['status']}  out_turn={row['out_turn']}")
-        for p in self.players.values():
-            p.conn.close()
+        # 同局尚未完成 HELLO 的連線也要關閉，避免跨局報到。
+        for conn in self.conns:
+            conn.close()
 
     async def spawn_bots(self):
         script = os.path.abspath(__file__)
@@ -643,6 +660,8 @@ class Server:
             else:
                 cmd = [sys.executable, script, "ai", "--host", host, "--port", str(self.a.port),
                        "--name", f"BOT-{i}", "--team", "BOT", "--quiet"]
+                if Path(self.a.log_dir).resolve() == Path("client-logs").resolve():
+                    cmd.extend(["--client-log-dir", "bot-logs"])
             proc = await asyncio.create_subprocess_exec(*cmd, stdin=asyncio.subprocess.DEVNULL)
             self.bot_procs.append(proc)
 
@@ -711,6 +730,34 @@ class Client:
         self.task = None           # 目前進行中的互動工作
         self.task_turn = None
         self.wlock = asyncio.Lock()
+        self.logf = None
+
+    def open_log(self, folder):
+        folder = Path(folder)
+        try:
+            folder.mkdir(parents=True, exist_ok=True)
+            name = f"{time.strftime('%Y%m%d-%H%M%S')}-{self.kind}-{secrets.token_hex(6)}.jsonl"
+            self.logf = (folder / name).open("x", encoding="utf-8")
+        except OSError as exc:
+            self.log_warning(exc)
+
+    def log_warning(self, exc):
+        print(f"無法儲存玩家日誌：{exc}", file=sys.stderr, flush=True)
+
+    def log(self, direction, message, raw_json=None):
+        if self.logf:
+            try:
+                self.logf.write(encode_log(direction, "server", message, raw_json))
+                self.logf.flush()
+            except OSError as exc:
+                self.log_warning(exc)
+                self.close_log()
+
+    def close_log(self):
+        if self.logf:
+            with contextlib.suppress(OSError):
+                self.logf.close()
+            self.logf = None
 
     # ----- 輸出 -----
     def show(self, text):
@@ -723,6 +770,7 @@ class Client:
     async def send(self, msg):
         async with self.wlock:
             self.writer.write(encode(msg))
+            self.log("send", msg)
             await self.writer.drain()
 
     def spawn(self, coro, turn=None):
@@ -732,24 +780,31 @@ class Client:
         self.task_turn = turn
 
     # ----- 主迴圈 -----
+    async def receive_messages(self):
+        while not self.finished:
+            raw = await read_line(self.reader)
+            if not raw:
+                break
+            if len(raw) > MAX_LINE:
+                self.log("recv", raw_message(raw))
+                raise ValueError("伺服器傳來過長的訊息")
+            msg, err = decode_line(raw)
+            if msg is None:
+                self.log("recv", raw_message(raw))
+                if err:
+                    raise ValueError("伺服器傳來無法解析的訊息")
+                continue
+            self.log("recv", msg, raw_json=raw)
+            await self.handle(msg)
+
     async def run(self):
         try:
             self.reader, self.writer = await asyncio.open_connection(self.a.host, self.a.port, limit=MAX_LINE)
+            self.open_log(getattr(self.a, "client_log_dir", "client-logs"))
             await self.send({"type": "HELLO", "protocol": PROTOCOL, "name": self.a.name,
                              "team": self.a.team, "kind": self.kind, "software": SOFTWARE})
             self.on_start()
-            while not self.finished:
-                raw = await self.reader.readline()
-                if not raw:
-                    break
-                if len(raw) > MAX_LINE:
-                    raise ValueError("伺服器傳來過長的訊息")
-                msg, err = decode_line(raw)
-                if err:
-                    raise ValueError("伺服器傳來無法解析的訊息")
-                if msg is None:
-                    continue
-                await self.handle(msg)
+            await self.receive_messages()
             if not self.finished:
                 self.show("與伺服器的連線已中斷。")
         except (OSError, ValueError) as exc:
@@ -758,6 +813,7 @@ class Client:
             if self.task:
                 self.task.cancel()
                 await asyncio.gather(self.task, return_exceptions=True)
+            self.close_log()
             if hasattr(self, "writer"):
                 self.writer.close()
                 with contextlib.suppress(OSError):
@@ -774,6 +830,8 @@ class Client:
             self.me = m["player_id"]
             self.show(f"已加入伺服器，你的編號是 {self.me}")
         elif t == "LOBBY":
+            if self.rules:
+                return
             self.players = {p["id"]: p for p in m["players"]}
             names = "、".join(f"{p['id']}({p['name']})" for p in m["players"])
             self.show(f"[大廳] {len(m['players'])}/{m['max_players']}：{names}")
@@ -794,12 +852,12 @@ class Client:
             if m["guesser"] == self.me:
                 self.spawn(self.do_guess(m["turn_id"]), m["turn_id"])
             else:
-                self.show(f"\n— 第 {m['turn_id']} 回合：等待 {self.name(m['guesser'])} 喊數 —")
+                self.show(f"\n— 第 {m['turn_id']} 回合：等待 {self.name(m['guesser'])} 猜數字 —")
         elif t == "GUESS_MADE":
             if self.me in m["responders"]:
                 self.spawn(self.do_feedback(m["turn_id"], m["guesser"], m["guess"]), m["turn_id"])
             else:
-                self.show(f"{self.name(m['guesser'])} 喊出 {m['guess']}，等待其他玩家回報")
+                self.show(f"{self.name(m['guesser'])} 猜了 {m['guess']}，等待其他玩家回報")
         elif t == "TURN_RESULT":
             if self.task_turn == m["turn_id"] and self.task and not self.task.done():
                 self.task.cancel()
@@ -829,7 +887,7 @@ class Client:
     def on_turn_result(self, m):
         tid = m["turn_id"]
         if m["skipped"]:
-            self.show(f"第 {tid} 回合：{self.name(m['guesser'])} 逾時未喊數，跳過")
+            self.show(f"第 {tid} 回合：{self.name(m['guesser'])} 逾時未猜，跳過")
         else:
             parts = []
             for r in m["results"]:
@@ -838,7 +896,7 @@ class Client:
                 if pid in self.cands:
                     self.cands[pid] = [s for s in self.cands[pid] if score(m["guess"], s) == (a, b)]
                 parts.append(f"{self.name(pid)} {a}A{b}B")
-            self.show(f"第 {tid} 回合：{self.name(m['guesser'])} 喊 {m['guess']} → " + "，".join(parts))
+            self.show(f"第 {tid} 回合：{self.name(m['guesser'])} 猜了 {m['guess']} → " + "，".join(parts))
         for key, label in (("eliminated", "被猜中淘汰"), ("forfeited", "棄權"), ("disqualified", "回報矛盾遭取消資格")):
             for pid in m[key]:
                 self.show(f"  ✗ {self.name(pid)} {label}")
@@ -849,7 +907,7 @@ class Client:
         pid = m["player"]
         mine, bad = verify_reveal(self.commits.get(pid), self.records.get(pid, []), m["secret"], m["salt"])
         note = "" if mine == m["verdict"] else f"（本地驗證為 {mine}，與伺服器判定不一致！）"
-        self.show(f"  揭示 {self.name(pid)}：秘密數字 {m['secret']}，判定 {m['verdict']}{note}")
+        self.show(f"  揭示 {self.name(pid)}：答案 {m['secret']}，判定 {m['verdict']}{note}")
 
     def on_game_over(self, m):
         self.show(f"\n===== 遊戲結束（{m['reason']}，共 {m['turns']} 回合）=====")
@@ -950,21 +1008,21 @@ class HumanClient(Client):
         loop = asyncio.get_running_loop()
         deadline = loop.time() + self.rules["commit_timeout"] - 2
         while True:
-            s = await self.ask("請設定秘密數字（四位互異數字，可含 0；直接 Enter 隨機產生）：", deadline)
+            s = await self.ask("請設定自己的答案（四位互異數字，可含 0；直接 Enter 隨機產生）：", deadline)
             if s is None or s == "":
                 s = random.choice(ALL_NUMBERS)
-                self.show(f"已隨機產生秘密數字 {s}")
+                self.show(f"已隨機產生答案 {s}")
             if valid_number(s):
                 break
             self.show("格式不符，請重新輸入。")
         await self.commit_secret(s)
-        self.show(f"你的秘密數字是 {s}（已送出承諾值，數字本身不會傳出）")
+        self.show(f"你的答案是 {s}（已送出承諾值，揭示前不會傳出答案）")
 
     async def _guess(self, turn_id):
         loop = asyncio.get_running_loop()
         deadline = loop.time() + self.rules["guess_timeout"] - 1
         hint = "，".join(f"{self.name(p)} 剩 {len(self.cands[p])}" for p in self.alive if p in self.cands)
-        self.show(f"\n— 第 {turn_id} 回合：輪到你喊數！（候選數：{hint}）")
+        self.show(f"\n— 第 {turn_id} 回合：輪到你猜數字！（候選數：{hint}）")
         while True:
             s = await self.ask("請輸入四位互異數字：", deadline)
             if s is None:
@@ -979,7 +1037,7 @@ class HumanClient(Client):
         deadline = loop.time() + self.rules["feedback_timeout"] - 1
         a0, b0 = score(guess, self.secret)
         while True:
-            s = await self.ask(f"{self.name(guesser)} 喊 {guess}，你的秘密 {self.secret}。"
+            s = await self.ask(f"{self.name(guesser)} 猜了 {guess}，你的答案是 {self.secret}。"
                                f"請輸入幾A幾B（Enter 送出 {a0}A{b0}B）：", deadline)
             if s is None:
                 return
@@ -1065,6 +1123,7 @@ def main():
         c.add_argument("--port", type=int, default=DEFAULT_PORT)
         c.add_argument("--name", required=True)
         c.add_argument("--team", default="G00")
+        c.add_argument("--client-log-dir", default="client-logs", help="玩家日誌目錄，請與伺服器分開")
         if role == "ai":
             c.add_argument("--quiet", action="store_true")
     args = ap.parse_args()

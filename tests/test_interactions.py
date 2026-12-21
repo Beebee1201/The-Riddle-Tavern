@@ -52,3 +52,27 @@ class InteractionTests(unittest.IsolatedAsyncioTestCase):
         self.assertIsNone(client.prompt)
         client.send.assert_awaited_once_with({"type": "GUESS", "turn_id": 7, "guess": "0123"})
         peer.emit.assert_not_called()
+
+    async def test_accepted_guess_stays_closed_after_chat_error(self):
+        client = BrowserClient(SimpleNamespace(emit=Mock()), "127.0.0.1", 5040, "小栗", "G01")
+        client.me, client.send = "p1", AsyncMock()
+        client.set_prompt("guess", 60, turn_id=7)
+        await client.action({"kind": "guess", "value": "0927"})
+        await client.handle({"type": "GUESS_MADE", "turn_id": 7, "guesser": "p1",
+                             "responders": ["p2"], "guess": "0927"})
+        await client.handle({"type": "ERROR", "code": "INVALID_VALUE", "message": "CHAT", "fatal": False})
+        self.assertIsNone(client.prompt)
+        with self.assertRaises(ValueError):
+            await client.action({"kind": "guess", "value": "0275"})
+        client.send.assert_awaited_once()
+
+    async def test_lobby_during_play_preserves_participants_and_input(self):
+        peer = SimpleNamespace(emit=Mock())
+        client = BrowserClient(peer, "127.0.0.1", 5040, "小栗", "G01")
+        client.phase, client.players = "PLAY", self.players.copy()
+        client.set_prompt("guess", 60, turn_id=7)
+        peer.emit.reset_mock()
+        await client.handle({"type": "LOBBY", "max_players": 2, "players": []})
+        self.assertEqual(client.players, self.players)
+        self.assertEqual(client.prompt["turn_id"], 7)
+        peer.emit.assert_not_called()
