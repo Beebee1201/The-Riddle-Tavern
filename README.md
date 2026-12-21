@@ -1,12 +1,25 @@
 # 謎數酒館 — The Riddle Tavern
 
 [![線上遊玩](https://img.shields.io/badge/%E7%B6%B2%E9%A0%81-%E7%AB%8B%E5%8D%B3%E9%81%8A%E7%8E%A9-2E7D32)](https://riddle-tavern.duckdns.org/)
+[![下載最新版本](https://img.shields.io/github/v/release/Beebee1201/The-Riddle-Tavern?label=Release)](https://github.com/Beebee1201/The-Riddle-Tavern/releases/latest)
 [![需要 Python 3.10 以上](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)](#本機版本安裝與選擇執行方式)
 [![網頁依賴 aiohttp 3.14.5](https://img.shields.io/badge/aiohttp-3.14.5-2C5BB4)](requirements.txt)
 [![通訊協定 BC/1.0](https://img.shields.io/badge/Protocol-BC%2F1.0-6D4C41)](#跨組客戶端相容性)
 [![程式碼採用 MIT 授權](https://img.shields.io/badge/Code%20License-MIT-5C6BC0)](LICENSE)
 
 以像素酒館為主題的多人「幾 A 幾 B」遊戲。支援瀏覽器遊玩、獨立伺服器、真人客戶端與 AI，並使用課程的 BC/1.0 TCP 協定與其他組互通。
+
+## 版本下載
+
+前往 [GitHub Releases](https://github.com/Beebee1201/The-Riddle-Tavern/releases/latest) 的 **Assets** 選擇下載檔。
+
+| 下載檔 | 適用情境 |
+| --- | --- |
+| `the-riddle-tavern-版本-play.zip` | 本機遊玩。包含啟動腳本、網頁素材及伺服器、真人與 AI 客戶端。已安裝 Python 的 Windows 使用者解壓後可執行 `start.bat`。macOS／Linux 依下方本機安裝說明啟動。 |
+| `the-riddle-tavern-版本-submission.zip` | 專題檢閱。另附課程自測、專案測試、日誌驗證工具、修改紀錄、部署範例與實驗摘要。 |
+| `SHA256SUMS.txt` | 核對兩個 ZIP 的 SHA-256。 |
+
+兩種 ZIP 均需自行安裝 Python。只想用瀏覽器遊玩，可以直接開啟 [線上酒館](https://riddle-tavern.duckdns.org/)。
 
 ## 小組成員與分工
 

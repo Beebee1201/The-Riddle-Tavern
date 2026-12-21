@@ -15,7 +15,7 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 ROOT_FILES = (
-    'README.md', 'MODIFICATIONS.md', 'bc.py', 'bcai.py', 'bcadvanced.py',
+    'README.md', 'LICENSE', 'MODIFICATIONS.md', 'bc.py', 'bcai.py', 'bcadvanced.py',
     'bc_selftest.py', 'requirements.txt', 'requirements-benchmark.txt',
     'start.bat', 'pixel-demo.bat',
 )

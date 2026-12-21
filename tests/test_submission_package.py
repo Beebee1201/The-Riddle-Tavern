@@ -13,7 +13,7 @@ class SubmissionPackageTests(unittest.TestCase):
     def test_root_readme_and_manifest_match_without_private_files(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            files = {'README.md':'# 測試 README\n', 'bc.py':'# core', 'bcai.py':'# ai',
+            files = {'README.md':'# 測試 README\n', 'LICENSE':'MIT License', 'bc.py':'# core', 'bcai.py':'# ai',
                      'bcadvanced.py':'# advanced', 'requirements.txt':'aiohttp==3.14.5',
                      'ai-data/secret-profile.json':'{}', 'web/index.html':'<html></html>',
                      'bcweb/app.py':'# app', 'web/.env':'TOKEN=private',
@@ -27,7 +27,7 @@ class SubmissionPackageTests(unittest.TestCase):
             result=build_archive(output,root)
             with zipfile.ZipFile(output) as archive:
                 self.assertEqual(archive.read('README.md'),(root/'README.md').read_bytes())
-                self.assertTrue({'bc.py','README.md','requirements.txt'} <= set(archive.namelist()))
+                self.assertTrue({'bc.py','README.md','LICENSE','requirements.txt'} <= set(archive.namelist()))
                 for name in ['web/.env','web/asset.key','logs/game.jsonl',
                              'tests/__pycache__/private.py','experiments/raw.jsonl']:
                     self.assertNotIn(name,archive.namelist())
