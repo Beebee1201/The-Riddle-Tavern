@@ -1,0 +1,11 @@
+[Unit]
+Description=Check BC log budget and free disk space
+After=riddle-tavern.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I -B /opt/riddle-tavern/check_storage.py --stop
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes

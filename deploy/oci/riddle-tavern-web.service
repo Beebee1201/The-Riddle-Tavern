@@ -1,0 +1,64 @@
+[Unit]
+Description=The Riddle Tavern public website and bounded room manager
+Requires=riddle-tavern-web-firewall.service
+After=network.target riddle-tavern-web-firewall.service
+StartLimitIntervalSec=300
+StartLimitBurst=5
+
+[Service]
+Type=simple
+User=riddle-web
+Group=riddle-web
+WorkingDirectory=/opt/riddle-tavern-web/current
+Environment=PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 PYTHONNOUSERSITE=1 PYTHONPATH=
+Environment=RIDDLE_LOG_DIR=/var/log/riddle-tavern-web
+ExecStartPre=/usr/bin/python3 -I -B /opt/riddle-tavern-web/current/deploy/oci/check_storage.py
+ExecStart=/opt/riddle-tavern-web/venv/bin/python -B -u /opt/riddle-tavern-web/current/bc.py web --port 8088 --public-origin https://riddle-tavern.duckdns.org --public-host riddle-tavern.duckdns.org --directory-port 8091 --room-port-start 15040 --room-count 4 --log-dir /var/log/riddle-tavern-web/rooms
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=20
+KillMode=control-group
+StandardInput=null
+StandardOutput=journal
+StandardError=journal
+LogRateLimitIntervalSec=30s
+LogRateLimitBurst=200
+StateDirectory=riddle-tavern-web
+StateDirectoryMode=0750
+LogsDirectory=riddle-tavern-web
+LogsDirectoryMode=0750
+UMask=0077
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+ProcSubset=pid
+RestrictNamespaces=yes
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+InaccessiblePaths=-/run/docker.sock -/run/mysqld -/run/dbus -/run/systemd/private
+MemoryHigh=384M
+MemoryMax=512M
+MemorySwapMax=0
+CPUQuota=100%
+TasksMax=64
+LimitNOFILE=512
+LimitFSIZE=16M
+LimitCORE=0
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,174 @@
+{
+  "games": [
+    {
+      "variant": "secret_only",
+      "players": 2,
+      "seed": 607001,
+      "game_id": "0836eabc148d",
+      "turns": 10,
+      "trace_exact_match": true,
+      "errors": 0,
+      "reveals_ok": 2,
+      "focal_rank": 2,
+      "focal_decisions_seconds": [
+        0.06230039999354631,
+        0.06572410000080708,
+        0.006876600004034117,
+        0.0009316999930888414,
+        9.729999874252826e-05
+      ],
+      "rollout_choices": 0
+    },
+    {
+      "variant": "model_only",
+      "players": 2,
+      "seed": 607002,
+      "game_id": "c66e22de7f28",
+      "turns": 8,
+      "trace_exact_match": true,
+      "errors": 0,
+      "reveals_ok": 2,
+      "focal_rank": 2,
+      "focal_decisions_seconds": [
+        0.06478749999951106,
+        0.0653634000045713,
+        0.045409900005324744,
+        0.0015146000077947974
+      ],
+      "rollout_choices": 0
+    },
+    {
+      "variant": "combined",
+      "players": 2,
+      "seed": 607003,
+      "game_id": "ec7b28e2ec43",
+      "turns": 7,
+      "trace_exact_match": true,
+      "errors": 0,
+      "reveals_ok": 2,
+      "focal_rank": 1,
+      "focal_decisions_seconds": [
+        0.06365009999717586,
+        0.06704280000121798,
+        0.0023673999967286363,
+        0.0022736000100849196
+      ],
+      "rollout_choices": 1
+    },
+    {
+      "variant": "secret_only",
+      "players": 4,
+      "seed": 607101,
+      "game_id": "f2cde85e9c4c",
+      "turns": 9,
+      "trace_exact_match": true,
+      "errors": 0,
+      "reveals_ok": 4,
+      "focal_rank": 1,
+      "focal_decisions_seconds": [
+        0.1676236999919638,
+        0.004044600005727261,
+        1.5700003132224083e-05
+      ],
+      "rollout_choices": 0
+    },
+    {
+      "variant": "model_only",
+      "players": 4,
+      "seed": 607102,
+      "game_id": "c2a8dcfe9a66",
+      "turns": 10,
+      "trace_exact_match": true,
+      "errors": 0,
+      "reveals_ok": 4,
+      "focal_rank": 3,
+      "focal_decisions_seconds": [
+        0.1997865000012098,
+        0.009770000004209578
+      ],
+      "rollout_choices": 0
+    },
+    {
+      "variant": "combined",
+      "players": 4,
+      "seed": 607103,
+      "game_id": "347960492157",
+      "turns": 9,
+      "trace_exact_match": true,
+      "errors": 0,
+      "reveals_ok": 4,
+      "focal_rank": 3,
+      "focal_decisions_seconds": [
+        0.20600190000550356,
+        3.060000017285347e-05
+      ],
+      "rollout_choices": 0
+    },
+    {
+      "variant": "secret_only",
+      "players": 6,
+      "seed": 607201,
+      "game_id": "6add9c34f8bf",
+      "turns": 11,
+      "trace_exact_match": true,
+      "errors": 0,
+      "reveals_ok": 6,
+      "focal_rank": 5,
+      "focal_decisions_seconds": [
+        0.2413035000063246
+      ],
+      "rollout_choices": 0
+    },
+    {
+      "variant": "model_only",
+      "players": 6,
+      "seed": 607202,
+      "game_id": "6a7360e6f367",
+      "turns": 12,
+      "trace_exact_match": true,
+      "errors": 0,
+      "reveals_ok": 6,
+      "focal_rank": 3,
+      "focal_decisions_seconds": [
+        0.27555259999644477,
+        1.7999991541728377e-05
+      ],
+      "rollout_choices": 0
+    },
+    {
+      "variant": "combined",
+      "players": 6,
+      "seed": 607203,
+      "game_id": "7ef4dcaedfb6",
+      "turns": 11,
+      "trace_exact_match": true,
+      "errors": 0,
+      "reveals_ok": 6,
+      "focal_rank": 4,
+      "focal_decisions_seconds": [
+        0.2780743000039365,
+        0.0003460000007180497
+      ],
+      "rollout_choices": 0
+    }
+  ],
+  "runtime_timing": {
+    "secret_only": {
+      "decisions": 9,
+      "mean_ms": 60.99084444415186,
+      "max_ms": 241.3035000063246
+    },
+    "model_only": {
+      "decisions": 8,
+      "mean_ms": 82.77531250132597,
+      "max_ms": 275.55259999644477
+    },
+    "combined": {
+      "decisions": 8,
+      "mean_ms": 77.4733375019423,
+      "max_ms": 278.0743000039365
+    }
+  },
+  "all_match": true,
+  "errors": 0
+}

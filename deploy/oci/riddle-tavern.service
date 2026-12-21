@@ -1,0 +1,65 @@
+[Unit]
+Description=The Riddle Tavern - BC/1.0 TCP server
+Requires=riddle-tavern-firewall.service
+After=network.target riddle-tavern-firewall.service
+StartLimitIntervalSec=300
+StartLimitBurst=5
+
+[Service]
+Type=simple
+User=riddle-tavern
+Group=riddle-tavern
+WorkingDirectory=/var/lib/riddle-tavern
+Environment=PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
+EnvironmentFile=/etc/riddle-tavern/server.conf
+ExecStartPre=/usr/bin/python3 -I -B /opt/riddle-tavern/check_storage.py
+ExecStart=/usr/bin/python3 -I -B -u /opt/riddle-tavern/bc.py server --host 0.0.0.0 --port 5040 --players ${BC_PLAYERS} --bots ${BC_BOTS} --games 0 --log-dir /var/log/riddle-tavern
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=15
+KillMode=control-group
+StandardInput=null
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=riddle-tavern
+LogRateLimitIntervalSec=30s
+LogRateLimitBurst=200
+StateDirectory=riddle-tavern
+StateDirectoryMode=0750
+LogsDirectory=riddle-tavern
+LogsDirectoryMode=0750
+UMask=0027
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+ProcSubset=pid
+RestrictNamespaces=yes
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+InaccessiblePaths=-/run/docker.sock -/run/mysqld -/run/dbus -/run/systemd/private
+MemoryHigh=384M
+MemoryMax=512M
+MemorySwapMax=0
+CPUQuota=100%
+TasksMax=32
+LimitNOFILE=256
+LimitFSIZE=16M
+LimitCORE=0
+
+[Install]
+WantedBy=multi-user.target

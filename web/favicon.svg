@@ -1,1 +1,17 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="18" fill="#bce5b4"/><path d="M17 16h15c17 0 19 15 8 18 14 5 9 19-6 19H17zm9 8v7h7c7 0 7-7 0-7zm0 15v6h8c7 0 7-6 0-6z" fill="#18302a"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 44" fill="none" shape-rendering="crispEdges" role="img" aria-labelledby="title desc">
+  <title id="title">The Riddle Tavern — 謎數酒館</title>
+  <desc id="desc">像素木製吊牌，中央問號與四枚燈點象徵四位數的秘密。</desc>
+  <path fill="#191411" d="M12 0h16v4H12zM10 12h24v2h4v28h-4v2H10v-2H6V14h4z"/>
+  <path fill="#B88950" d="M14 2h12v2H14zM14 4h2v6h-2zM24 4h2v6h-2z"/>
+  <path fill="#ECD09A" d="M14 4h2v2h-2zM24 4h2v2h-2z"/>
+  <path fill="#61402C" d="M8 8h24v2h4v30h-4v2H8v-2H4V10h4z"/>
+  <path fill="#D4A05A" d="M8 10h24v2h2v26h-2v2H8v-2H6V12h2z"/>
+  <path fill="#FFE3A8" d="M8 10h24v2H8zM6 12h2v24H6z"/>
+  <path fill="#503326" d="M10 12h20v2h2v22h-2v2H10v-2H8V14h2z"/>
+  <path fill="#6C4630" d="M10 14h20v2H10zM8 24h24v2H8zM10 34h20v2H10z"/>
+  <path fill="#2E211A" d="M16 18h10v2h4v6h-4v2h-4v4h-4v-6h4v-2h4v-4H16v4h-4v-4h4zM18 34h4v2h-4z"/>
+  <path fill="#FFE4AC" d="M14 16h12v2h2v6h-4v2h-4v4h-4v-6h4v-2h4v-4h-8v4h-4v-4h2zM16 32h4v2h-4z"/>
+  <path fill="#B8C58B" d="M11 36h3v2h-3zM21 36h3v2h-3z"/>
+  <path fill="#E4B45F" d="M16 36h3v2h-3zM26 36h3v2h-3z"/>
+  <path fill="#795338" d="M8 38h2v2H8zM30 38h2v2h-2z"/>
+</svg>

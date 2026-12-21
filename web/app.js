@@ -1,4 +1,5 @@
 import {drawTavern} from '/static/tavern.js';
+import {WalkRoom} from '/static/walk.js';
 const $ = (s, root = document) => root.querySelector(s);
 const $$ = (s, root = document) => [...root.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -8,6 +9,7 @@ const CATALOG = await fetch('/static/assets/avatar-catalog.json', {cache:'no-cac
 });
 const DEFAULT=CATALOG.default, COLORS=CATALOG.colors, LABELS=CATALOG.labels, NAMES=CATALOG.names;
 const INTERACTIONS=await fetch('/static/assets/interactions.json').then(r=>{if(!r.ok)throw new Error('互動選單無法載入');return r.json();});
+const WALK_MAP=await fetch('/static/assets/tavern-map.json').then(r=>{if(!r.ok)throw new Error('酒館地圖無法載入');return r.json();});
 function normalizeAvatar(value) {
   if(!value || ![1,DEFAULT.version].includes(value.version)) return {...DEFAULT};
   const result={version:DEFAULT.version};
@@ -18,21 +20,21 @@ function normalizeAvatar(value) {
 let saved = {};
 try { saved = JSON.parse(localStorage.getItem('bc-club-profile') || '{}'); } catch {}
 const S = {profile:{name:saved.name || '',team:saved.team || 'G00',avatar:normalizeAvatar(saved.avatar)},draft:null,wardrobeTab:'appearance',options:CATALOG.options,ws:null,ready:false,rooms:[],filter:'all',directory:'',online:null,host:null,owner:false,connected:false,endpoint:'',me:null,players:{},order:[],alive:[],statuses:{},feedback:{},avatars:{},prompt:null,secret:null,turn:0,phase:'LOBBY',guesser:null,history:[],roomTitle:'遊戲房間',view:'lobby'};
-Object.assign(S,{capacity:6,selectedPlayer:null,interactionUntil:0});
+Object.assign(S,{capacity:6,selectedPlayer:null,interactionUntil:0,walkOnline:false});
 const imageCache = new Map(), layerCache = new Map(), renderIds = new WeakMap(), seatBubbles = new Map();
-let seatSignature='', roomSignature='', interactionTimer;
+let seatSignature='', roomSignature='', interactionTimer,walking=null;
 function loadImage(name) {
   if (!imageCache.has(name)) imageCache.set(name, new Promise((resolve,reject) => {
     const im = new Image(); im.onload = () => resolve(im); im.onerror = () => reject(new Error(`角色素材無法載入：${name}`)); im.src = `/static/assets/lpc/${name}.png`;
   }));
   return imageCache.get(name);
 }
-async function layer(name, color) {
-  const key = `${name}:${color}`;
+async function layer(name, color, frame=0, row=2) {
+  const key = `${name}:${color}:${frame}:${row}`;
   if (layerCache.has(key)) return layerCache.get(key);
   const promise = (async () => {
     const im = await loadImage(name), c = document.createElement('canvas'); c.width = c.height = 64;
-    const ctx = c.getContext('2d'); ctx.drawImage(im, 0,128,64,64,0,0,64,64);
+    const ctx = c.getContext('2d'); ctx.drawImage(im, frame*64,row*64,64,64,0,0,64,64);
     if (color) {
       const pix = ctx.getImageData(0,0,64,64), rgb = color.match(/\w\w/g).map(v => parseInt(v,16));
       for(let i=0;i<pix.data.length;i+=4) {
@@ -48,7 +50,7 @@ async function layer(name, color) {
   })();
   layerCache.set(key,promise); return promise;
 }
-async function drawAvatar(canvas, avatar = DEFAULT) {
+async function drawAvatar(canvas, avatar = DEFAULT, pose={frame:0,row:2}) {
   if(!canvas) return;
   const id = (renderIds.get(canvas)||0)+1; renderIds.set(canvas,id);
   const a = normalizeAvatar(avatar), L=CATALOG.layers;
@@ -62,7 +64,7 @@ async function drawAvatar(canvas, avatar = DEFAULT) {
       ...(L.hairExtras[a.hair]||[]).map(name=>[name,COLORS[a.hairColor]]),
       [L.hat[a.hat],COLORS[a.hatColor]]
     ];
-    const parts = await Promise.all(layers.filter(([name])=>name).map(([name,color])=>layer(name,color)));
+    const parts = await Promise.all(layers.filter(([name])=>name).map(([name,color])=>layer(name,color,pose.frame,pose.row)));
     if(renderIds.get(canvas)!==id) return;
     const ctx=canvas.getContext('2d');ctx.clearRect(0,0,64,64);ctx.imageSmoothingEnabled=false;
     for(const part of parts) ctx.drawImage(part,0,0);
@@ -99,37 +101,52 @@ function feedbackIsOpen(prompt) {
 function setView(view) {
   const changed=S.view!==view;
   S.view=view;$('#lobby-view').hidden=view!=='lobby';$('#game-view').hidden=view!=='game';$('#breadcrumb').textContent=view==='lobby'?'酒館大廳':'我的對局';
+  walking?.setVisible(view==='game');
   $('#return-game').hidden=view==='game'||(!S.connected&&S.phase!=='OVER');
   if(changed)window.scrollTo({top:0,behavior:'instant'});
 }
 function resetGame() {
-  Object.assign(S,{connected:false,me:null,capacity:6,players:{},order:[],alive:[],statuses:{},feedback:{},avatars:{},prompt:null,secret:null,turn:0,phase:'LOBBY',guesser:null,history:[],selectedPlayer:null,interactionUntil:0});
+  Object.assign(S,{connected:false,me:null,capacity:6,players:{},order:[],alive:[],statuses:{},feedback:{},avatars:{},prompt:null,secret:null,turn:0,phase:'LOBBY',guesser:null,history:[],selectedPlayer:null,interactionUntil:0,walkOnline:false});
   seatBubbles.clear();seatSignature='';clearTimeout(interactionTimer);
   $('#ranking').hidden=true;$('#ranking').innerHTML='';$('#chat-log').innerHTML='';renderHistory();renderAction();renderSeats();
 }
 function nameOf(pid) {return S.players[pid]?.name || pid || '玩家';}
-function bridgeStatus(online) {const b=$('#bridge-status');b.classList.toggle('offline',!online);b.innerHTML=`<b></b> ${online?'本機已連線':'本機連線中斷'}`;}
+function bridgeStatus(online) {const b=$('#bridge-status');b.classList.toggle('offline',!online);b.innerHTML=`<b></b> ${online?(S.cloud?'酒館已連線':'本機已連線'):'連線中斷'}`;}
 function connect() {
-  S.ws=new WebSocket(`ws://${location.host}/ws`);
+  S.ws=new WebSocket(`${location.protocol==='https:'?'wss:':'ws:'}//${location.host}/ws`);
   S.ws.onopen=()=>{S.ready=true;bridgeStatus(true);if(S.profile.name)send({op:'profile',...S.profile});};
-  S.ws.onclose=()=>{const was=S.ready;S.ready=false;S.connected=false;S.prompt=null;bridgeStatus(false);setChatEnabled(false);renderAction();if(was)toast('本機連線中斷。重新連線後，需重新加入遊戲。','error');setTimeout(connect,2000);};
+  S.ws.onclose=()=>{const was=S.ready;S.ready=false;S.connected=false;S.prompt=null;S.walkOnline=false;walking?.sync({},false);bridgeStatus(false);setChatEnabled(false);renderSeats();renderAction();if(was)toast('本機連線中斷。重新連線後，需重新加入遊戲。','error');setTimeout(connect,2000);};
   S.ws.onmessage=e=>{try{event(JSON.parse(e.data));}catch(err){console.error(err);toast('有一則訊息無法顯示。','error');}};
 }
 function event(d) {
   switch(d.event) {
-    case 'hello': S.options=d.options;S.directory=d.directory;$('#directory-url').value=d.directory;break;
+    case 'hello': S.options=d.options;S.directory=d.directory;S.cloud=!!d.cloud;S.publicHost=d.public_host;$('#directory-url').value=d.directory;
+      if(S.cloud){
+        $('#create-network').hidden=true;$('#create-host').value=d.public_host;$('#create-port').value=15040;
+        $('#create-note').textContent=`房間由酒館雲端建立，地址與埠號會自動分配。最多同時 ${d.limits.rooms} 桌，每桌最多 ${d.limits.bots} 位 AI；等候超過 ${d.limits.wait_minutes} 分鐘會關閉。關閉或重新整理房主分頁也會關閉房間。`;
+        [...$('#create-bots').options].forEach(o=>{o.disabled=Number(o.value)>d.limits.bots;});
+        $('#join-host').value=d.public_host;$('#join-note').textContent='可加入本站公布的房間。課程標準房間使用 5040；他組伺服器請使用本機客戶端連線。';
+        $('#directory-url').disabled=true;$('#settings-form button[type="submit"]').hidden=true;
+        $('#settings-note').textContent='網站已自動共用房間列表、造型與走動位置，不需設定目錄。遊戲結束後可再開新桌。';
+      }
+      bridgeStatus(true);renderDirectory();break;
     case 'profile':S.profile=d.profile;localStorage.setItem('bc-club-profile',JSON.stringify(S.profile));renderProfile();if(S.me){S.avatars[S.me]=S.profile.avatar;renderSeats();}toast('角色已儲存，準備上場。');$('#wardrobe-dialog').close();break;
     case 'notice':toast(d.text,d.level);$$('button[data-pending]').forEach(b=>{b.disabled=false;delete b.dataset.pending;});break;
     case 'rooms':S.rooms=d.rooms;renderRooms();break;
     case 'directory':S.directory=d.url;S.online=d.online;renderDirectory();break;
     case 'host':S.host=d.room;S.owner=d.owner;renderHost();break;
     case 'created':$('#create-dialog').close();S.roomTitle=d.room.title;join(d.room.host,d.room.port,d.room.id);break;
-    case 'connection':S.connected=d.connected;if(d.connected){S.endpoint=`${d.host}:${d.port}`;setView('game');$('#game-endpoint').textContent=S.endpoint;}else if(!d.finished && S.view==='game'){toast('已離開連線，或伺服器已關閉。');}setChatEnabled(d.connected);renderAction();break;
+    case 'connection':S.connected=d.connected;if(d.connected){S.endpoint=`${d.host}:${d.port}`;setView('game');$('#game-endpoint').textContent=S.endpoint;}else if(!d.finished && S.view==='game'){toast('已離開連線，或伺服器已關閉。');}setChatEnabled(d.connected);renderSeats();renderAction();break;
     case 'left':resetGame();setView('lobby');setChatEnabled(false);break;
     case 'protocol':onProtocol(d.message);break;
     case 'prompt':S.prompt=d.prompt;renderAction();break;
     case 'secret':S.secret=d.secret;break;
     case 'avatars':S.avatars={...d.avatars,...(S.me?{[S.me]:S.profile.avatar}:{})};renderSeats();break;
+    case 'walk':
+      S.walkOnline=Boolean(d.online);walking?.sync(d.positions,S.walkOnline);
+      $('#walk-sync').classList.toggle('online',S.walkOnline);
+      {const label=S.walkOnline?'同房旅人的位置即時同步中':'目前只在本機移動；同房同步暫時無法使用。';if($('#walk-sync').textContent!==label)$('#walk-sync').textContent=label;}
+      break;
   }
 }
 function onProtocol(m) {
@@ -169,6 +186,7 @@ function renderProfile() {
 }
 function renderDirectory() {
   const n=$('#directory-note');n.classList.toggle('warning',S.online===false);
+  if(S.cloud){n.textContent=S.online===false?'房間列表暫時無法更新，請稍候。':'酒館雲端 · 開桌後分享網站網址，朋友就能從列表加入。';return;}
   let local=false;try{local=['127.0.0.1','localhost'].includes(new URL(S.directory).hostname);}catch{}
   n.textContent=S.online===false?'目錄暫時無法連線，你仍可用 IP 直接加入房間。':local?'本機目錄 · 跨電腦找房，請在連線設定填入共用目錄。':'共用目錄 · 房間狀態會自動更新。';
 }
@@ -195,12 +213,15 @@ function renderGameHeading() {
   const labels={LOBBY:'等待中',COMMIT:'設定答案',PLAY:'對局中',END:'揭示驗證',OVER:'本局結束'};
   $('#game-phase').textContent=labels[S.phase]||'連線中';$('#turn-label').textContent=`ROUND ${String(S.turn).padStart(2,'0')}`;
   $('#game-title').textContent=S.roomTitle;
-  $('#game-subtitle').textContent=S.phase==='LOBBY'?'找到自己的位置，人數到齊就開始。':S.phase==='COMMIT'?'請設定四位數的答案。':S.phase==='OVER'?'這一局的每個猜測，都有了答案。':`第 ${S.turn} 回合 · ${nameOf(S.guesser)} 正在出招`;
+  $('#game-subtitle').textContent=S.phase==='LOBBY'?'等人時可自由走動，人數到齊後自動入座開局。':S.phase==='COMMIT'?'請設定四位數的答案。':S.phase==='OVER'?'這一局的每個猜測，都有了答案。':`第 ${S.turn} 回合 · ${nameOf(S.guesser)} 正在出招`;
 }
 function renderSeats() {
   const capacity=S.capacity||6, ids=S.order.filter(id=>S.players[id]);
   if(!S.players[S.selectedPlayer]||S.selectedPlayer===S.me)S.selectedPlayer=null;
   $('#table-population').textContent=`${ids.length} / ${capacity} 位旅人`;
+  const wandering=Boolean(S.connected&&S.phase==='LOBBY'&&S.players[S.me]);
+  $('#walk-room').hidden=!wandering;$('#fixed-table').hidden=wandering;$('#table-label').textContent=wandering?'THE TAVERN LOBBY':'THE RIDDLE TABLE';
+  walking?.update({enabled:wandering,me:S.me,players:ids.map(id=>S.players[id]),avatars:S.avatars,selected:S.selectedPlayer});
   // Cosmetic polling and CHAT must not replace an animating/focused player button.
   const signature=JSON.stringify([capacity,S.me,S.phase,S.guesser,ids.map(id=>[S.players[id],S.statuses[id],S.avatars[id],S.feedback[id]])]);
   if(signature===seatSignature){renderInteractions();return;}
@@ -224,7 +245,7 @@ function renderInteractions() {
   const ready=Boolean(S.connected&&S.me&&S.players[S.me]),cooling=Date.now()<S.interactionUntil;
   $('#interaction-target').textContent=S.selectedPlayer?nameOf(S.selectedPlayer):'全桌玩家';
   $('#interaction-everyone').hidden=!S.selectedPlayer;
-  $$('.seat[data-player-id]').forEach(seat=>{const selected=seat.dataset.playerId===S.selectedPlayer;seat.classList.toggle('selected',selected);const b=$('.seat-avatar-button',seat);b.disabled=!ready;if(seat.dataset.playerId!==S.me)b.setAttribute('aria-pressed',String(selected));});
+  $$('.seat[data-player-id],.walker[data-player-id]').forEach(seat=>{const selected=seat.dataset.playerId===S.selectedPlayer;seat.classList.toggle('selected',selected);const b=$('.seat-avatar-button',seat);b.disabled=!ready;if(seat.dataset.playerId!==S.me)b.setAttribute('aria-pressed',String(selected));});
   $$('.gesture-button').forEach(b=>b.disabled=!ready||cooling);
   const hint=$('#interaction-hint');hint.classList.toggle('cooling',cooling);
   hint.textContent=!ready?'入座後就能和桌邊的旅人互動。':cooling?'動作已送出，稍等一下就能再互動。':S.selectedPlayer?`下一個動作會送給 ${nameOf(S.selectedPlayer)}。`:'點選對手小人，也可以向全桌打招呼。';
@@ -238,7 +259,7 @@ function initInteractions() {
   });
   $('#interaction-everyone').onclick=()=>{S.selectedPlayer=null;renderInteractions();};
 }
-function seatFor(pid){return $$('.seat[data-player-id]').find(seat=>seat.dataset.playerId===pid);}
+function seatFor(pid){const walkingNow=S.connected&&S.phase==='LOBBY';return $$(walkingNow?'.walker[data-player-id]':'.seat[data-player-id]').find(seat=>seat.dataset.playerId===pid);}
 function findGesture(text,from) {
   for(const [action,entry] of Object.entries(INTERACTIONS)){
     if(text===entry.text)return {action,target:null};
@@ -268,7 +289,7 @@ function renderAction() {
   if(feedbackConfirmation&&!feedbackIsOpen(feedbackConfirmation.prompt))feedbackConfirmation.cancel();
   if(!S.connected&&S.phase!=='OVER') {node.innerHTML='<div class="action-heading"><h3>連線已結束</h3></div><p>回到大廳加入下一局，或重新連線這個伺服器。</p><button class="text-button" id="back-lobby">回到大廳 ↗</button>';$('#back-lobby').onclick=()=>setView('lobby');return;}
   if(!p){
-    let title='好對手，值得等一下。',desc='等待其他玩家入座。人數到齊後會自動開局。';
+    let title='爐火正暖，先逛逛吧。',desc='等朋友的時候可以在酒館走走、聊天或打聲招呼。人數到齊後會自動開局。';
     if(S.phase==='PLAY'){title=S.statuses[S.me]?'換個角度，看這一局。':`等待 ${nameOf(S.guesser)} 的下一步`;desc=S.statuses[S.me]?'你已離場，仍可觀看對局與聊天。':'仔細看每個人的回報，別人的猜測也是你的線索。';}
     if(S.phase==='PLAY'&&S.guesser===S.me&&!S.statuses[S.me]){title=S.currentGuess?`你猜了 ${S.currentGuess}`:'等待回合更新';desc=S.currentGuess?'等待其他玩家回報。':'請稍候。';}
     if(S.phase==='COMMIT'){title='等待其他玩家設定答案。';desc='揭示前，伺服器只會收到承諾值。';}
@@ -364,5 +385,10 @@ $('#leave-button').onclick=async()=>{if(S.connected&&S.phase!=='LOBBY'&&S.phase!
 $('#start-button').onclick=()=>send({op:'start'});
 $('#close-room-button').onclick=async()=>{if(await confirmAction('關閉你主持的房間？','房間中的所有玩家都會斷線。','關閉房間'))send({op:'close_room'});};
 $('#chat-form').onsubmit=e=>{e.preventDefault();const input=$('#chat-input'),text=input.value.trim();if(text){send({op:'action',kind:'chat',text});input.value='';}};
+walking=new WalkRoom({map:WALK_MAP,surface:$('#walk-surface'),canvas:$('#walk-map'),actors:$('#walk-actors'),drawAvatar,
+  onMove:point=>{if(S.connected&&S.phase==='LOBBY'&&S.walkOnline)send({op:'move',...point});},
+  onSelect:pid=>{if(pid===S.me){openWardrobe();return;}S.selectedPlayer=S.selectedPlayer===pid?null:pid;renderInteractions();},
+  onActorCreated:pid=>{const bubble=seatBubbles.get(pid);if(bubble&&bubble.expires>Date.now())renderBubble(pid,bubble,false);}
+});
 drawTavern($('#tavern-banner'));initInteractions();renderInteractions();
 setInterval(tick,250);renderProfile();renderRooms();renderAction();connect();

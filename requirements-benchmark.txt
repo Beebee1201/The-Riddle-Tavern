@@ -1,0 +1,4 @@
+# Optional offline benchmark only; not required by server/client/ai or web.
+# Recorded experiment used Python 3.12.14 and NumPy 2.3.5.
+# This range also lets pip select a compatible wheel on Python 3.10.
+numpy>=1.24,<3

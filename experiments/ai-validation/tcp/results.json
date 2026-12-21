@@ -1,0 +1,542 @@
+{
+  "games": [
+    {
+      "seed": 90000,
+      "lineup": [
+        "baseline",
+        "entropy",
+        "expected",
+        "minimax",
+        "multi_entropy",
+        "hybrid"
+      ],
+      "game_id": "c895e0a788fc",
+      "turns": 11,
+      "reason": "LAST_PLAYER",
+      "errors": 0,
+      "reveals_ok": 6,
+      "simulator_trace_exact_match": true,
+      "timings": {
+        "baseline": [
+          0.0010630000033415854
+        ],
+        "entropy": [
+          0.07010119999176823,
+          1.9800005247816443e-05,
+          7.330000516958535e-05,
+          1.1800002539530396e-05
+        ],
+        "expected": [
+          0.006495599998743273
+        ],
+        "minimax": [
+          0.00032550000469200313
+        ],
+        "multi_entropy": [
+          0.002936699995188974,
+          2.160000440198928e-05,
+          4.189999890513718e-05
+        ],
+        "hybrid": [
+          5.269999383017421e-05
+        ]
+      },
+      "ranking": [
+        {
+          "player": "p2",
+          "status": "SURVIVOR",
+          "out_turn": null,
+          "rank": 1
+        },
+        {
+          "player": "p5",
+          "status": "GUESSED",
+          "out_turn": 11,
+          "rank": 2
+        },
+        {
+          "player": "p6",
+          "status": "GUESSED",
+          "out_turn": 8,
+          "rank": 3
+        },
+        {
+          "player": "p4",
+          "status": "GUESSED",
+          "out_turn": 7,
+          "rank": 4
+        },
+        {
+          "player": "p3",
+          "status": "GUESSED",
+          "out_turn": 6,
+          "rank": 5
+        },
+        {
+          "player": "p1",
+          "status": "GUESSED",
+          "out_turn": 5,
+          "rank": 6
+        }
+      ]
+    },
+    {
+      "seed": 90001,
+      "lineup": [
+        "entropy",
+        "expected",
+        "minimax",
+        "multi_entropy",
+        "hybrid",
+        "baseline"
+      ],
+      "game_id": "c8d0bff2bf20",
+      "turns": 10,
+      "reason": "LAST_PLAYER",
+      "errors": 0,
+      "reveals_ok": 6,
+      "simulator_trace_exact_match": true,
+      "timings": {
+        "entropy": [
+          0.07075349999649916,
+          3.369999467395246e-05
+        ],
+        "expected": [
+          0.0431284000078449,
+          3.929999365936965e-05
+        ],
+        "minimax": [
+          0.0018495999975129962,
+          1.2099990271963179e-05,
+          1.7400001524947584e-05
+        ],
+        "multi_entropy": [
+          0.11008269999001641
+        ],
+        "hybrid": [
+          6.140000186860561e-05,
+          1.679999695625156e-05
+        ],
+        "baseline": []
+      },
+      "ranking": [
+        {
+          "player": "p3",
+          "status": "SURVIVOR",
+          "out_turn": null,
+          "rank": 1
+        },
+        {
+          "player": "p5",
+          "status": "GUESSED",
+          "out_turn": 10,
+          "rank": 2
+        },
+        {
+          "player": "p2",
+          "status": "GUESSED",
+          "out_turn": 9,
+          "rank": 3
+        },
+        {
+          "player": "p1",
+          "status": "GUESSED",
+          "out_turn": 8,
+          "rank": 4
+        },
+        {
+          "player": "p4",
+          "status": "GUESSED",
+          "out_turn": 6,
+          "rank": 5
+        },
+        {
+          "player": "p6",
+          "status": "GUESSED",
+          "out_turn": 5,
+          "rank": 6
+        }
+      ]
+    },
+    {
+      "seed": 90002,
+      "lineup": [
+        "baseline",
+        "entropy",
+        "expected",
+        "minimax"
+      ],
+      "game_id": "cddaed813a80",
+      "turns": 11,
+      "reason": "LAST_PLAYER",
+      "errors": 0,
+      "reveals_ok": 4,
+      "simulator_trace_exact_match": true,
+      "timings": {
+        "baseline": [
+          0.0011617999989539385,
+          9.23000043258071e-05,
+          1.6599995433352888e-05,
+          0.00010150000161956996
+        ],
+        "entropy": [
+          0.06009440000343602,
+          2.479999966453761e-05,
+          1.2699994840659201e-05,
+          9.700001101009548e-06
+        ],
+        "expected": [
+          0.005054099994595163
+        ],
+        "minimax": [
+          0.002052599986200221,
+          0.00022950000129640102
+        ]
+      },
+      "ranking": [
+        {
+          "player": "p2",
+          "status": "SURVIVOR",
+          "out_turn": null,
+          "rank": 1
+        },
+        {
+          "player": "p1",
+          "status": "GUESSED",
+          "out_turn": 11,
+          "rank": 2
+        },
+        {
+          "player": "p4",
+          "status": "GUESSED",
+          "out_turn": 9,
+          "rank": 3
+        },
+        {
+          "player": "p3",
+          "status": "GUESSED",
+          "out_turn": 6,
+          "rank": 4
+        }
+      ]
+    },
+    {
+      "seed": 90003,
+      "lineup": [
+        "baseline",
+        "expected",
+        "multi_entropy",
+        "hybrid"
+      ],
+      "game_id": "2c7ef77ac385",
+      "turns": 9,
+      "reason": "LAST_PLAYER",
+      "errors": 0,
+      "reveals_ok": 4,
+      "simulator_trace_exact_match": true,
+      "timings": {
+        "baseline": [
+          0.0007256999961100519,
+          6.170000415295362e-05,
+          8.29999044071883e-06
+        ],
+        "expected": [
+          0.06445320000057109,
+          5.709999823011458e-05
+        ],
+        "multi_entropy": [
+          0.17593320000742096,
+          1.930000144056976e-05
+        ],
+        "hybrid": [
+          0.0608009999996284,
+          1.1800002539530396e-05
+        ]
+      },
+      "ranking": [
+        {
+          "player": "p1",
+          "status": "SURVIVOR",
+          "out_turn": null,
+          "rank": 1
+        },
+        {
+          "player": "p4",
+          "status": "GUESSED",
+          "out_turn": 9,
+          "rank": 2
+        },
+        {
+          "player": "p3",
+          "status": "GUESSED",
+          "out_turn": 8,
+          "rank": 3
+        },
+        {
+          "player": "p2",
+          "status": "GUESSED",
+          "out_turn": 7,
+          "rank": 4
+        }
+      ]
+    },
+    {
+      "seed": 90004,
+      "lineup": [
+        "baseline",
+        "entropy"
+      ],
+      "game_id": "168ef5729797",
+      "turns": 9,
+      "reason": "LAST_PLAYER",
+      "errors": 0,
+      "reveals_ok": 2,
+      "simulator_trace_exact_match": true,
+      "timings": {
+        "baseline": [
+          0.00024049999774433672,
+          0.07188269999460317,
+          0.000899800012120977,
+          3.239999932702631e-05,
+          1.1800002539530396e-05
+        ],
+        "entropy": [
+          0.06840080000984017,
+          0.07353290000173729,
+          0.0543725000025006,
+          0.0049882000021170825
+        ]
+      },
+      "ranking": [
+        {
+          "player": "p1",
+          "status": "SURVIVOR",
+          "out_turn": null,
+          "rank": 1
+        },
+        {
+          "player": "p2",
+          "status": "GUESSED",
+          "out_turn": 9,
+          "rank": 2
+        }
+      ]
+    },
+    {
+      "seed": 90005,
+      "lineup": [
+        "baseline",
+        "expected"
+      ],
+      "game_id": "71e61e249023",
+      "turns": 11,
+      "reason": "LAST_PLAYER",
+      "errors": 0,
+      "reveals_ok": 2,
+      "simulator_trace_exact_match": true,
+      "timings": {
+        "baseline": [
+          0.0002744000084931031,
+          0.0714838999992935,
+          0.02768610000202898,
+          0.001902799995150417,
+          1.170000177808106e-05,
+          1.0000003385357559e-05
+        ],
+        "expected": [
+          0.06754400000500027,
+          0.0691034000046784,
+          0.04113909999432508,
+          0.001564399994094856,
+          6.250001024454832e-05
+        ]
+      },
+      "ranking": [
+        {
+          "player": "p1",
+          "status": "SURVIVOR",
+          "out_turn": null,
+          "rank": 1
+        },
+        {
+          "player": "p2",
+          "status": "GUESSED",
+          "out_turn": 11,
+          "rank": 2
+        }
+      ]
+    },
+    {
+      "seed": 90006,
+      "lineup": [
+        "baseline",
+        "minimax"
+      ],
+      "game_id": "c7052d937d54",
+      "turns": 9,
+      "reason": "LAST_PLAYER",
+      "errors": 0,
+      "reveals_ok": 2,
+      "simulator_trace_exact_match": true,
+      "timings": {
+        "baseline": [
+          0.0007142999966163188,
+          0.07230800000252202,
+          0.04777079999621492,
+          0.006292099991696887,
+          1.2499993317760527e-05
+        ],
+        "minimax": [
+          0.07560979999834672,
+          0.06950909999432042,
+          0.026364199991803616,
+          0.0007618000090587884
+        ]
+      },
+      "ranking": [
+        {
+          "player": "p1",
+          "status": "SURVIVOR",
+          "out_turn": null,
+          "rank": 1
+        },
+        {
+          "player": "p2",
+          "status": "GUESSED",
+          "out_turn": 9,
+          "rank": 2
+        }
+      ]
+    },
+    {
+      "seed": 90007,
+      "lineup": [
+        "baseline",
+        "multi_entropy"
+      ],
+      "game_id": "f087ffbd6c08",
+      "turns": 8,
+      "reason": "LAST_PLAYER",
+      "errors": 0,
+      "reveals_ok": 2,
+      "simulator_trace_exact_match": true,
+      "timings": {
+        "baseline": [
+          0.0005670000100508332,
+          0.060839300000225194,
+          0.008622299996204674,
+          0.00032950000604614615
+        ],
+        "multi_entropy": [
+          0.06883980000566225,
+          0.025755099995876662,
+          0.00035620000562630594,
+          6.249999569263309e-05
+        ]
+      },
+      "ranking": [
+        {
+          "player": "p2",
+          "status": "SURVIVOR",
+          "out_turn": null,
+          "rank": 1
+        },
+        {
+          "player": "p1",
+          "status": "GUESSED",
+          "out_turn": 8,
+          "rank": 2
+        }
+      ]
+    },
+    {
+      "seed": 90008,
+      "lineup": [
+        "baseline",
+        "hybrid"
+      ],
+      "game_id": "09ac2c7c1d23",
+      "turns": 9,
+      "reason": "LAST_PLAYER",
+      "errors": 0,
+      "reveals_ok": 2,
+      "simulator_trace_exact_match": true,
+      "timings": {
+        "baseline": [
+          0.0004236999957356602,
+          0.08245170000009239,
+          0.04477229999611154,
+          1.340000017080456e-05,
+          1.3299999409355223e-05
+        ],
+        "hybrid": [
+          0.08632469999429304,
+          0.07847370000672527,
+          0.05512550000275951,
+          0.00663759998860769
+        ]
+      },
+      "ranking": [
+        {
+          "player": "p1",
+          "status": "SURVIVOR",
+          "out_turn": null,
+          "rank": 1
+        },
+        {
+          "player": "p2",
+          "status": "GUESSED",
+          "out_turn": 9,
+          "rank": 2
+        }
+      ]
+    }
+  ],
+  "standard_library_runtime_timing": {
+    "baseline": {
+      "decisions": 33,
+      "mean_ms": 15.23627878773506,
+      "p95_ms": 72.30800000252202,
+      "max_ms": 82.45170000009239
+    },
+    "entropy": {
+      "decisions": 14,
+      "mean_ms": 28.744950000795402,
+      "p95_ms": 73.53290000173729,
+      "max_ms": 73.53290000173729
+    },
+    "expected": {
+      "decisions": 11,
+      "mean_ms": 27.14919090927155,
+      "p95_ms": 69.1034000046784,
+      "max_ms": 69.1034000046784
+    },
+    "minimax": {
+      "decisions": 10,
+      "mean_ms": 17.673159997502808,
+      "p95_ms": 75.60979999834672,
+      "max_ms": 75.60979999834672
+    },
+    "multi_entropy": {
+      "decisions": 10,
+      "mean_ms": 38.40490000002319,
+      "p95_ms": 175.93320000742096,
+      "max_ms": 175.93320000742096
+    },
+    "hybrid": {
+      "decisions": 9,
+      "mean_ms": 31.945022220800944,
+      "p95_ms": 86.32469999429304,
+      "max_ms": 86.32469999429304
+    }
+  },
+  "all_traces_match": true,
+  "total_errors": 0,
+  "limits_seconds": {
+    "guess": 10,
+    "feedback": 10,
+    "commit": 10,
+    "reveal": 5
+  },
+  "note": "Local TCP integration evidence; not a reference-server or cross-group result."
+}
