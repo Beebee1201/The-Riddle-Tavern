@@ -74,6 +74,7 @@ class Directory:
         changed = room["phase"] != d["phase"] or room["roster"] != roster
         room.update(phase=d["phase"], game_id=d.get("game_id"), roster=roster,
                     count=len(roster), expires=time.monotonic() + TTL)
+        # 房主同步的名單決定哪些玩家仍能保有造型、位置和走動連線。
         ids = {p["id"] for p in roster}
         room["avatars"] = {k: v for k, v in room["avatars"].items() if k in ids}
         room["positions"] = {p["id"]: room["positions"].get(p["id"], spawn(i)) for i, p in enumerate(roster)}
@@ -104,6 +105,7 @@ class Directory:
 
     def walk_state(self, room):
         now = time.monotonic()
+        # 沒有收到後續步伐時保留最後座標，但讓遠端畫面停止播放走路動畫。
         positions = {pid: {**point, "moving": bool(point["moving"] and now - self.walk_clocks.get((room["id"], pid), 0) < .6)}
                      for pid, point in room["positions"].items()}
         return {"type": "state", "phase": room["phase"], "game_id": room["game_id"], "positions": positions}
@@ -156,6 +158,7 @@ class Directory:
                 if room["phase"] != "LOBBY":
                     await ws.send_json(self.walk_state(room))
                     continue
+                # 以伺服器經過時間和上一個已接受的座標判斷這一步是否合理。
                 now = time.monotonic()
                 elapsed = now - self.walk_clocks[(rid, pid)]
                 if elapsed < .06:

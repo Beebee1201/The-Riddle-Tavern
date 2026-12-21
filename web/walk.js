@@ -6,6 +6,7 @@ export function walkable(map,x,y){
   return x>=b.left&&x<=b.right&&y>=b.top&&y<=b.bottom&&!map.obstacles.some(o=>x>o.x-r&&x<o.x+o.w+r&&y>o.y-r&&y<o.y+o.h+r);
 }
 export function clearPath(map,a,b){
+  // 檢查整段路徑的取樣點，斜走時也要避開家具邊角。
   const steps=Math.max(1,Math.ceil(Math.hypot(b.x-a.x,b.y-a.y)/5));
   for(let i=0;i<=steps;i++)if(!walkable(map,a.x+(b.x-a.x)*i/steps,a.y+(b.y-a.y)*i/steps))return false;
   return true;
@@ -13,6 +14,7 @@ export function clearPath(map,a,b){
 export function findRoute(map,start,goal){
   if(!walkable(map,goal.x,goal.y))return [];
   if(clearPath(map,start,goal))return [goal];
+  // 直線被擋時，找起點與終點各自走得到的格點。格點之間用 A* 繞過障礙。
   const b=map.bounds,g=map.grid,nx=Math.floor((b.right-b.left)/g)+1,ny=Math.floor((b.bottom-b.top)/g)+1;
   const points=[];
   for(let y=0;y<ny;y++)for(let x=0;x<nx;x++){const p={x:b.left+x*g,y:b.top+y*g};if(walkable(map,p.x,p.y))points.push({id:y*nx+x,...p})}
@@ -36,6 +38,7 @@ export function findRoute(map,start,goal){
   if(!reached)return [];
   const route=[goal];let id=last.id;
   while(id!==undefined){const p=nodes.get(id);route.unshift({x:p.x,y:p.y});id=previous.get(id)}
+  // 能直接走到較遠的路點時就略過中間格點，減少沿格線轉彎。
   const smooth=[];let anchor=start,index=0;
   while(index<route.length){let end=route.length-1;while(end>index&&!clearPath(map,anchor,route[end]))end--;smooth.push(route[end]);anchor=route[end];index=end+1}
   return smooth;
@@ -125,6 +128,7 @@ export class WalkRoom {
       if(!point||!Number.isFinite(point.x)||!Number.isFinite(point.y)||!walkable(this.map,point.x,point.y)||!Object.hasOwn(ROWS,point.direction))continue;
       this.positions[id]={...point};
       const actor=this.actors.get(id);if(!actor)continue;
+      // 自己先依輸入移動，差距太大才校正。其他角色把新座標當成動畫的下一個目標。
       if(id===this.me){if(Math.hypot(actor.x-point.x,actor.y-point.y)>55){actor.x=point.x;actor.y=point.y;this.stop()}}
       else{actor.target={...point};actor.direction=point.direction;actor.remoteMoving=Boolean(point.moving);actor.lastRemote=performance.now()}
     }
@@ -132,6 +136,7 @@ export class WalkRoom {
   nudge(vector,distance){
     const me=this.actors.get(this.me);if(!me)return;
     const length=Math.hypot(...vector);if(!length)return;
+    // 正規化方向，斜走和直走才會用相同速度。碰到障礙時，逐軸測試是否能貼邊移動。
     const dx=vector[0]/length*distance,dy=vector[1]/length*distance,goal={x:me.x+dx,y:me.y+dy};
     if(clearPath(this.map,me,goal)){me.x=goal.x;me.y=goal.y}
     else{const horizontal={x:goal.x,y:me.y};if(clearPath(this.map,me,horizontal))me.x=horizontal.x;const vertical={x:me.x,y:goal.y};if(clearPath(this.map,me,vertical))me.y=vertical.y}
@@ -148,6 +153,7 @@ export class WalkRoom {
       else if(this.route.length){const goal=this.route[0],distance=Math.hypot(goal.x-self.x,goal.y-self.y);if(distance<=this.map.speed*dt){self.x=goal.x;self.y=goal.y;this.route.shift()}else this.nudge([goal.x-self.x,goal.y-self.y],this.map.speed*dt);if(!this.route.length)document.querySelector('#walk-destination').hidden=true}
       self.moving=Math.hypot(self.x-before.x,self.y-before.y)>.05;
     }else if(self)self.moving=false;
+    // 動畫逐幀更新，網路送座標有間隔，而且只在位置或動作變更時通知。
     if(self&&this.enabled&&this.online&&time-this.lastSend>=100){
       const data={x:Math.round(self.x*10)/10,y:Math.round(self.y*10)/10,direction:self.direction,moving:self.moving},signature=JSON.stringify(data);
       if(signature!==this.lastSent){this.onMove(data);this.lastSent=signature;this.lastSend=time}

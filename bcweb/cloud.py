@@ -31,6 +31,7 @@ class CloudRoom(Hub):
         self.http = root.http
         self.directory_url = root.directory_url
         self.created_at = time.monotonic()
+        # 每桌管理自己的 BC 伺服器，瀏覽器的 WebSocket 集合則由公開網站集中管理。
         self.peers = root.peers
 
     def broadcast_host(self):
@@ -111,6 +112,7 @@ class CloudHub(Hub):
             peer.emit("host", room=room.host_state() if room else None, owner=bool(room))
 
     async def resolve_target(self, peer, host, port, rid):
+        # 瀏覽器使用對外公布的位址找房。Python 在同一台主機上連入對應的 BC 埠。
         if host != self.public_host:
             raise ValueError("公開網站只能連入本站房間；他組伺服器請使用本機客戶端")
         if port == 5040 and not rid:
@@ -121,6 +123,7 @@ class CloudHub(Hub):
         return "127.0.0.1", room.room.get("id")
 
     async def create_room(self, data, owner):
+        # 檢查容量、保留埠號和建立房間要放在同一把鎖內，避免同時開房選到同一個埠。
         async with self.room_lock:
             if self.owned_room(owner):
                 raise ValueError("你已經主持一個房間，請先關閉")
@@ -168,6 +171,7 @@ class CloudHub(Hub):
                     continue
                 age = time.monotonic() - room.created_at
                 try:
+                    # 等候中的房間有較短上限。已開局的房間另外受整桌使用時間限制。
                     expired = age > 7200 or (age > 600 and room.hosted and room.hosted.phase == "LOBBY")
                     if expired:
                         room.broadcast("notice", level="info", text="這桌已超過等候或使用時間，請重新開房")
@@ -213,6 +217,7 @@ class CloudHub(Hub):
             async for message in ws:
                 if message.type != WSMsgType.TEXT:
                     continue
+                # 短時間可以連續操作。持續送太快會用完額度，額度依經過時間補回。
                 now = time.monotonic()
                 tokens = min(80, tokens + (now - last) * 40)
                 last = now

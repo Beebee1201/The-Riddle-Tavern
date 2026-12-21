@@ -97,6 +97,7 @@ def _reject_constant(name):
 
 def decode_line(raw: bytes):
     """回傳 (msg, err)。空白行回傳 (None, None)；格式錯誤回傳 (None, 'BAD_JSON')。"""
+    # TCP 關閉時可能只讀到半行。即使內容能解析成 JSON，也要有 LF 才是完整訊息。
     if not raw.endswith(b"\n"):
         return None, "BAD_JSON"
     try:
@@ -147,6 +148,7 @@ def open_log_file(folder, filename, *, player):
         for existing in folder.glob("*.jsonl"):
             if existing == path:
                 continue
+            # 同時開檔時可能先看到空檔。本專案的檔名可辨識日誌身分，舊的網頁檔名也支援。
             if re.fullmatch(r"[0-9]{8}-[0-9]{6}-[0-9a-f]{12}\.jsonl", existing.name):
                 is_player_log = False
             elif re.fullmatch(r"[0-9]{8}-[0-9]{6}-(?:[0-9a-f]{8}|(?:human|ai)-[0-9a-f]{12})\.jsonl",
@@ -210,6 +212,8 @@ def compute_ranking(entries):
 # ---------------------------------------------------------------------------
 # 伺服器
 # ---------------------------------------------------------------------------
+# Player 保存一局內的承諾、回報與離場狀態。Conn 管理 TCP 收送和錯誤計數。
+# Server 的連線處理負責驗證每筆訊息，再由 run_game 統一推進階段和發布結果。
 class Player:
     def __init__(self, pid, name, team, kind, conn):
         self.pid, self.name, self.team, self.kind, self.conn = pid, name, team, kind, conn
@@ -249,6 +253,7 @@ class Conn:
         if self.outq.qsize() > MAX_OUTQUEUE:
             self.close()
             return
+        # 廣播只把資料交給各連線的佇列。等網路送完的工作由各自的 _writer 處理。
         self.srv.log("send", self.label(), msg)
         self.outq.put_nowait(encode(msg))
 
@@ -299,7 +304,8 @@ class Server:
         self.game_id = None
         self.logf = None
         self.manual_start = False
-        # 回合狀態
+        # PLAY 同時涵蓋猜測、回報與淘汰揭示。用這些欄位區分目前開放的操作，
+        # 例如收到猜測後關閉 guess_open，廣播 GUESS_MADE 後才開放回報。
         self.turn_id = 0
         self.guesser = None
         self.guess_open = False
@@ -338,6 +344,7 @@ class Server:
             return
         self.conns.add(conn)
         loop = asyncio.get_running_loop()
+        # 報到期限從連入時計算。遇到格式錯誤仍回覆 ERROR，後續讀取沿用原期限。
         deadline = loop.time() + HELLO_TIMEOUT
         try:
             while not conn.closed:
@@ -352,6 +359,7 @@ class Server:
                     break
                 except (ConnectionError, OSError):
                     break
+                # 等待收訊時，結算或另一個工作可能已關閉此連線。
                 if conn.closed or not raw:
                     break
                 if len(raw) > MAX_LINE:
@@ -359,6 +367,7 @@ class Server:
                     conn.error("LINE_TOO_LONG", f"單行訊息超過 {MAX_LINE} 位元組", fatal=True)
                     break
                 msg, err = decode_line(raw)
+                # 成功解析的訊息保留原始 JSON，解析失敗的輸入以 raw 留在稽核紀錄。
                 self.log("recv", conn.label(), msg if msg is not None
                          else raw_message(raw),
                          raw_json=raw if msg is not None else None)
@@ -376,6 +385,7 @@ class Server:
         p = conn.player
         if p is None:
             return
+        # 大廳可立即移除座位。開局後保留玩家資料，由回合或揭示階段判定名次。
         if self.phase == "LOBBY" and p.status == "LOBBY" and self.players.get(p.pid) is p:
             del self.players[p.pid]
             self.say(f"{p.pid} {p.name} 離開大廳")
@@ -402,6 +412,7 @@ class Server:
             handler(conn, msg)
 
     def on_hello(self, conn, m):
+        # 檢查順序會決定回覆的第一個錯誤碼。先驗證欄位、版本與值，再判斷能否入座。
         if not all(isinstance(m.get(k), str) for k in ("protocol", "name", "team", "kind")):
             conn.error("BAD_FIELD", "HELLO 需要字串欄位 protocol、name、team、kind", fatal=True)
             return
@@ -463,6 +474,7 @@ class Server:
         elif not valid_number(g):
             conn.error("INVALID_VALUE", "guess 須為四個互異的數字")
         else:
+            # 接受第一筆猜測時立即鎖定，避免 run_game 醒來前又被第二筆覆寫。
             self.cur_guess = g
             self.guess_open = False
             self.changed.set()
@@ -483,6 +495,7 @@ class Server:
         elif (a, b) not in VALID_FEEDBACK:
             conn.error("INVALID_VALUE", "a、b 須滿足 a+b≤4 且不得為 3A1B")
         else:
+            # 這裡只收下格式合法、屬於本回合的回報。候選驗證和公布統一由 run_game 處理。
             self.feedback[p.pid] = (a, b)
             self.changed.set()
 
@@ -496,6 +509,7 @@ class Server:
         elif not valid_number(s) or HEX32_RE.fullmatch(salt) is None:
             conn.error("INVALID_VALUE", "secret 須為四個互異數字，salt 須為 32 個小寫十六進位字元")
         else:
+            # 合法格式讓該玩家完成揭示輸入。承諾與歷史回報是否一致由 collect_reveals 判定。
             p.reveal = (s, salt)
             self.reveal_wait.discard(p.pid)
             self.changed.set()
@@ -525,6 +539,7 @@ class Server:
     # ----- 等待工具 -----
     async def wait_until(self, cond, timeout):
         loop = asyncio.get_running_loop()
+        # 收到任何玩家的動作或斷線都會喚醒等待。每次醒來重查條件，期限沿用同一個截止時間。
         deadline = None if timeout is None else loop.time() + timeout
         while True:
             if cond():
@@ -540,6 +555,9 @@ class Server:
 
     # ----- 一局遊戲 -----
     async def run_game(self):
+        # 階段順序為 LOBBY → COMMIT → PLAY → END → OVER。
+        # 每一段先公布客戶端需要的狀態，再等對應的動作、斷線或逾時。
+        # 承諾後不足兩人時會直接結算為 ABORTED。
         a = self.a
         self.phase = "LOBBY"
         self.players = {}
@@ -549,6 +567,7 @@ class Server:
         self.logf = open_log_file(a.log_dir, f"{stamp}-{self.game_id}.jsonl", player=False)
         self.manual_start = False
         self.say(f"大廳開放（game_id={self.game_id}），等待 {a.players} 位玩家")
+        # 先開好這一局的日誌再啟動 AI，連線報到也會記入本局。
         await self.spawn_bots()
 
         await self.wait_until(lambda: len(self.players) >= a.players
@@ -569,6 +588,7 @@ class Server:
                         "order": order, "rules": rules})
         self.say(f"遊戲開始，順序 {order}")
         P = self.players
+        # 斷線者已經無法補交，等其餘玩家承諾完就可整理參賽名單。
         await self.wait_until(lambda: all(p.commit or not p.connected for p in P.values()),
                               a.commit_timeout)
         for p in P.values():
@@ -576,6 +596,7 @@ class Server:
                 p.status = "REMOVED"
                 if p.connected:
                     p.conn.error("TIMEOUT", "未在時限內送出 COMMIT，已移出本局", fatal=True)
+        # GAME_START 公布的是開局名單。COMMITS 才確定後續實際輪轉的參賽者。
         order = [pid for pid in order if P[pid].status == "ALIVE"]
         if len(order) < 2:
             self.finish("ABORTED", 0, [])
@@ -589,6 +610,7 @@ class Server:
         last = -1
         reason = None
         while True:
+            # 依離場狀態決定輪轉名單。上一回合公布後才斷線的人，在本回合判定離場。
             alive = [pid for pid in order if P[pid].status == "ALIVE"]
             if len(alive) <= 1:
                 reason = "LAST_PLAYER"
@@ -599,6 +621,7 @@ class Server:
             self.turn_id += 1
             tid = self.turn_id
             n = len(order)
+            # 游標沿原輪轉表往後找下一位存活玩家，跳過出局者時仍維持原本順序。
             idx = next(i % n for i in range(last + 1, last + 1 + n) if P[order[i % n]].status == "ALIVE")
             last = idx
             gid = order[idx]
@@ -610,12 +633,14 @@ class Server:
             guess = self.cur_guess
             results, elim, forf, dq = [], [], [], []
             if guess is None:
+                # 仍連線的玩家可連續跳過幾次。斷線者會在下方的統一判定直接列為棄權。
                 if G.connected:
                     G.skips += 1
                     if G.skips >= a.max_skips:
                         forf.append(gid)
             else:
                 G.skips = 0
+                # 同一次猜測會向所有其他存活玩家收回報，猜測者不用對自己回報。
                 self.responders = [pid for pid in alive if pid != gid]
                 self.feedback = {}
                 self.fb_open = True
@@ -624,6 +649,7 @@ class Server:
                 await self.wait_until(
                     lambda: all(q in self.feedback or not P[q].connected for q in self.responders),
                     a.feedback_timeout)
+                # 截止後一次處理所有回報，最後才廣播結果，避免玩家提前看到別人的回報。
                 self.fb_open = False
                 for q in self.responders:
                     if q not in self.feedback:
@@ -632,12 +658,16 @@ class Server:
                     fa, fb = self.feedback[q]
                     results.append({"player": q, "a": fa, "b": fb})
                     Q = P[q]
+                    # 每次從上一輪保留的候選再篩一次，留下能同時解釋所有歷史回報的答案。
+                    # 候選變空可立刻判定矛盾。候選還存在時，等揭示才可核對玩家的實際答案。
                     Q.records.append((tid, guess, fa, fb))
                     Q.cands = [s for s in Q.cands if score(guess, s) == (fa, fb)]
                     if not Q.cands:
                         dq.append(q)
                     elif (fa, fb) == (4, 0) and Q.connected:
                         elim.append(q)
+            # 公布前斷線的 4A0B 回報者仍有回報紀錄，離場原因由這裡記為棄權。
+            # 先前已歸類的人維持原判定，讓三個離場名單互不重疊。
             for pid in alive:
                 if pid not in forf and pid not in elim and pid not in dq and not P[pid].connected:
                     forf.append(pid)
@@ -651,6 +681,7 @@ class Server:
                             "forfeited": sorted(forf, key=key.get),
                             "disqualified": sorted(dq, key=key.get)})
             if elim:
+                # 先完成淘汰揭示與可能的資格改判，才決定是否進下一回合。
                 await self.collect_reveals(sorted(elim, key=key.get), "ELIMINATED")
 
         # --- 終局揭示 ---
@@ -666,6 +697,7 @@ class Server:
 
     async def collect_reveals(self, pids, reason):
         P = self.players
+        # 所有待揭示者共用一次等待的期限，結果按傳入的輪轉順序公布。
         self.reveal_wait = set(pids)
         for pid in pids:
             if P[pid].connected:
@@ -675,6 +707,8 @@ class Server:
         self.reveal_wait = set()
         for pid in pids:
             Q = P[pid]
+            # verify_reveal 依序確認有無揭示、承諾是否相符、歷史 A/B 是否一致。
+            # 被猜中者若改判取消資格，仍保留原本的離場回合。
             secret, salt = Q.reveal if Q.reveal else (None, None)
             verdict, bad = verify_reveal(Q.commit, Q.records, secret, salt)
             self.broadcast({"type": "REVEALED", "player": pid, "secret": secret, "salt": salt,
@@ -751,6 +785,7 @@ class Server:
         self.start_console()
         played = 0
         async with srv:
+            # 多局模式共用同一個監聽埠。每局結束會關閉玩家連線，下一局重新報到。
             while self.a.games == 0 or played < self.a.games:
                 await self.run_game()
                 played += 1
@@ -764,6 +799,8 @@ class Server:
 # ---------------------------------------------------------------------------
 # 客戶端（人類玩家與 AI 代理人共用骨架）
 # ---------------------------------------------------------------------------
+# Client 讀取伺服器訊息並維護共同狀態。命令列、AI 和網頁版各自實作取得操作的方式，
+# 但使用相同的 HELLO、猜測、回報、揭示等訊息與讀寫格式。
 class Client:
     kind = "human"
 
@@ -821,12 +858,14 @@ class Client:
         return f"{pid}({p['name']})" if p else pid
 
     async def send(self, msg):
+        # 回合工作、聊天與自動回應都可能呼叫 send，鎖讓傳送和寫入日誌保持順序。
         async with self.wlock:
             self.writer.write(encode(msg))
             self.log("send", msg)
             await self.writer.drain()
 
     def spawn(self, coro, turn=None):
+        # 等使用者輸入或等 AI 選數時，主收訊迴圈仍可處理聊天與 PING。
         if self.task and not self.task.done():
             self.task.cancel()
         self.task = asyncio.create_task(coro)
@@ -883,6 +922,7 @@ class Client:
             self.me = m["player_id"]
             self.show(f"已加入伺服器，你的編號是 {self.me}")
         elif t == "LOBBY":
+            # 已收到 GAME_START 時，穿插的大廳更新不覆蓋正在進行的對局資料。
             if self.rules:
                 return
             self.players = {p["id"]: p for p in m["players"]}
@@ -894,6 +934,7 @@ class Client:
             self.show(f"遊戲開始！順序：{' → '.join(self.name(x) for x in m['order'])}")
             self.spawn(self.do_commit())
         elif t == "COMMITS":
+            # 從實際參賽名單建立回報歷史與候選。每個對手起初都可能是任一合法四位數。
             self.order = m["order"]
             self.alive = list(self.order)
             self.commits = m["commits"]
@@ -907,11 +948,13 @@ class Client:
             else:
                 self.show(f"\n— 第 {m['turn_id']} 回合：等待 {self.name(m['guesser'])} 猜數字 —")
         elif t == "GUESS_MADE":
+            # 以伺服器指定的 responders 為準，所以被淘汰者仍可看消息但不會被要求回報。
             if self.me in m["responders"]:
                 self.spawn(self.do_feedback(m["turn_id"], m["guesser"], m["guess"]), m["turn_id"])
             else:
                 self.show(f"{self.name(m['guesser'])} 猜了 {m['guess']}，等待其他玩家回報")
         elif t == "TURN_RESULT":
+            # 回合結束就取消這一回合尚未完成的輸入或計算，避免送出過期操作。
             if self.task_turn == m["turn_id"] and self.task and not self.task.done():
                 self.task.cancel()
             self.on_turn_result(m)
@@ -943,6 +986,7 @@ class Client:
             self.show(f"第 {tid} 回合：{self.name(m['guesser'])} 逾時未猜，跳過")
         else:
             parts = []
+            # 運用每一筆公開回報更新候選，也把歷史留下來供揭示時重算。
             for r in m["results"]:
                 pid, a, b = r["player"], r["a"], r["b"]
                 self.records.setdefault(pid, []).append((tid, m["guess"], a, b))
@@ -980,6 +1024,7 @@ class Client:
         raise NotImplementedError
 
     async def commit_secret(self, secret):
+        # 保存自己的答案和鹽值供揭示使用。這個階段送給裁判的是承諾值。
         self.secret = secret
         self.salt = secrets.token_hex(16)
         await self.send({"type": "COMMIT", "commit": make_commit(self.secret, self.salt)})
@@ -993,6 +1038,7 @@ class HumanClient(Client):
         self.lines: asyncio.Queue = asyncio.Queue()
         self.interactive = False
 
+        # stdin.readline 會阻塞，由背景執行緒負責讀取，再交回事件迴圈處理。
         def reader():
             while True:
                 line = sys.stdin.readline()
@@ -1031,6 +1077,7 @@ class HumanClient(Client):
         loop = asyncio.get_running_loop()
         print(text, end="", flush=True)
         try:
+            # 一段操作中的格式重試與再次確認都沿用同一個 deadline。
             return await asyncio.wait_for(self.lines.get(), max(0.1, deadline - loop.time()))
         except asyncio.TimeoutError:
             self.show("\n（輸入逾時）")
@@ -1102,6 +1149,7 @@ class HumanClient(Client):
                     self.show("格式不符或組合不可能（例：1A2B、1 2）。")
                     continue
                 a, b = int(mt.group(1)), int(mt.group(2))
+                # 改過的回報需要再確認。合法格式只表示 A/B 組合可能出現，仍可和實際答案不一致。
                 if (a, b) != (a0, b0):
                     c = await self.ask(f"注意：實際比對結果為 {a0}A{b0}B，不實回報將在終局驗證時被取消資格。"
                                        f"仍要送出 {a}A{b}B？(y/N)：", deadline)
@@ -1135,6 +1183,7 @@ class AIClient(Client):
                                     NUMBER_ID.get(m.get("guess")), results, removed, m["skipped"])
         await super().handle(m)
         if m["type"] == "COMMITS" and getattr(self.a, "strategy", "baseline") == "lookahead":
+            # 等共用客戶端收到實際參賽名單，再為這一局建立對手模型。
             from bcadvanced import OpponentModel
             from bcai import NUMBER_ID
             self.opponent_model = OpponentModel(self.me, self.order, NUMBER_ID[self.secret],

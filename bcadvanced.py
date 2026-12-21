@@ -30,6 +30,7 @@ def select_secret(policy,rng):
     if policy!='robust':
         raise ValueError('Unknown secret policy')
     profile=secret_profile()
+    # robust 混合全部號碼的均勻抽樣與設定檔中的候選池，混合比例由設定檔決定。
     if rng.random()<profile['uniform_fraction']:
         return rng.randrange(5040)
     return rng.choice(profile['pool'])
@@ -55,12 +56,14 @@ class OpponentModel:
         self.own_secret=own_secret
         self.rng=rng
         model_seed=rng.getrandbits(64)
+        # 策略估計和前瞻模擬分開取樣，模擬次數變動時不會推進估計用的亂數序列。
         self.model_rng=random.Random(model_seed)
         self.rollout_rng=random.Random(model_seed ^ 0xABDCA501)
         self.histograms=histograms
         self.code=code
         self.learn=learn
         self.budget_seconds=budget_seconds
+        # 模型也替自己的座位保留公開候選，才能估計其他玩家當時怎麼看這一桌。
         self.public={p:list(range(5040)) for p in order}
         self.alive=list(order)
         self.weights={p:[1/len(self.hypotheses)]*len(self.hypotheses) for p in order if p!=me}
@@ -69,7 +72,8 @@ class OpponentModel:
         self.rollout_worlds=0
 
     def observe(self,guesser,guess,results,removed=(),skipped=False):
-        # Observe before filtering this turn: a policy cannot see future feedback.
+        # 先用回合開始時的公開候選評估對手的猜測，再套用這一輪的回報。
+        # 這能避免用對手出手後才知道的資訊解釋他的選擇。
         if not skipped and guess is not None:
             if self.learn and guesser!=self.me and guesser in self.weights:
                 self._learn(guesser,guess)
@@ -84,10 +88,12 @@ class OpponentModel:
             return
         target,c=min(opponents,key=lambda row:len(row[1]))
         union=list(dict.fromkeys(s for _,values in opponents for s in values))
+        # 把對手實際猜的數字放在第 0 項，後面抽樣作為比較基準。
         alternatives=union if len(union)<=32 else self.model_rng.sample(union,32)
         pool=[observed]+[g for g in alternatives if g!=observed]
         rows={}
         for p,values in opponents:
+            # 對同一位回報者，各猜測方案使用同一批候選樣本來算分組。
             sample=values if len(values)<=128 else self.model_rng.sample(values,128)
             rows[p]=self.histograms(pool,sample)
         membership={p:set(values) for p,values in opponents}
@@ -115,11 +121,13 @@ class OpponentModel:
             elif len(feature)==1:
                 likelihood.append((math.exp(3)-1)/3)
             else:
+                # 把實際猜測的分數和抽樣備選比較。分數相同時，各算一半。
                 rank=(sum(x<value for x in feature[1:])+.5*sum(x==value for x in feature[1:]))/(len(feature)-1)
                 likelihood.append(math.exp(3*rank))
         likelihood.append((math.exp(3)-1)/3)
         raw=[w*l for w,l in zip(self.weights[actor],likelihood)]
         total=sum(raw)
+        # 保留少量均勻權重，讓目前評分較低的策略還能被之後的觀察重新支持。
         self.weights[actor]=[.98*v/total+.02/len(raw) for v in raw]
         self.observations[actor]+=1
 
@@ -129,6 +137,7 @@ class OpponentModel:
 
     def _rollout(self,action,seed):
         rng=random.Random(seed)
+        # 這局模擬從公開候選抽出假設答案，並在獨立副本更新候選。
         public={p:list(self.public[p]) for p in self.alive}
         secrets={p:(self.own_secret if p==self.me else rng.choice(public[p])) for p in self.alive}
         alive=list(self.alive)
@@ -137,6 +146,7 @@ class OpponentModel:
         guess=action
         while True:
             removed=[]
+            # 模擬回合和正式對局一樣，一次猜測會更新其他存活玩家的公開候選。
             for p in alive:
                 if p==actor:
                     continue
@@ -153,6 +163,7 @@ class OpponentModel:
             actor=next(self.order[(pos+i)%len(self.order)] for i in range(1,len(self.order)+1)
                        if self.order[(pos+i)%len(self.order)] in alive)
             if actor==self.me:
+                # 前瞻只走到自己下一次出手，以這段期間的存活與淘汰情況評分。
                 return .5+.2*(initial-len(alive))/(initial-1)
             family=self._family(actor,rng)
             opponents=[(p,public[p]) for p in alive if p!=actor]
@@ -197,9 +208,11 @@ class OpponentModel:
         started=time.perf_counter()
         complete=0
         for _ in range(6):
+            # 以一整輪為單位檢查時間。每個動作都評完同一批種子，累積分數才能直接比較。
             if complete and self.budget_seconds is not None and time.perf_counter()-started>self.budget_seconds:
                 break
             seed=self.rollout_rng.getrandbits(64)
+            # 同一輪讓各選數方案面對同一組抽樣條件，方便比較動作本身的差異。
             for i,action in enumerate(actions):
                 totals[i]+=self._rollout(action,seed)
             complete+=1

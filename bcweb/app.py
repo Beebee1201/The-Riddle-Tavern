@@ -19,6 +19,8 @@ from .interactions import COOLDOWN, message as interaction_message
 ROOT = Path(__file__).resolve().parent.parent
 
 
+# 一個瀏覽器分頁透過 Peer 接收介面操作。BrowserClient 是真正加入 BC 伺服器的玩家，
+# 把按鈕操作轉成遊戲訊息，也沿用 Client 的承諾、揭示和候選更新。
 class BrowserClient(bc.Client):
     def __init__(self, peer, host, port, name, team, display_host=None):
         super().__init__(SimpleNamespace(host=host, port=port, name=name, team=team))
@@ -78,6 +80,7 @@ class BrowserClient(bc.Client):
         self.emit("prompt", prompt=None)
 
     def set_prompt(self, kind, timeout, **extra):
+        # Python 用單調時鐘判定逾時，瀏覽器用 expires 換算畫面的倒數。
         self.deadline = time.monotonic() + timeout
         self.prompt = {"kind": kind, "expires": time.time() + timeout, **extra}
         self.emit("prompt", prompt=self.prompt)
@@ -100,6 +103,7 @@ class BrowserClient(bc.Client):
             return
         if t == "WELCOME" and not bc.VERSION_RE.fullmatch(str(m.get("protocol", ""))):
             raise ValueError("伺服器協定版本不支援")
+        # 先收掉上一個表單。共用客戶端若判定輪到自己，才會呼叫對應方法開新表單。
         if t in ("COMMITS", "TURN", "GUESS_MADE", "TURN_RESULT", "REVEAL_REQUEST", "GAME_OVER"):
             self.clear_prompt()
         if t == "GAME_START":
@@ -145,6 +149,7 @@ class BrowserClient(bc.Client):
             await self.send({"type": "CHAT", "text": text})
             return
         prompt = self.prompt
+        # 表單可能在點擊後到送達前逾時或被替換，橋接層依當下狀態再驗證一次。
         if not prompt or prompt["kind"] != kind or time.monotonic() >= self.deadline:
             raise ValueError("目前不需要這項操作，或已超過時限")
         if prompt.get("submitted"):
@@ -168,6 +173,7 @@ class BrowserClient(bc.Client):
         else:
             raise ValueError("不支援的操作")
         prompt["submitted"] = True
+        # 送出時會等待網路，期間可能已收到下一階段。只有目前的表單才能回傳給畫面。
         if self.prompt is prompt:
             self.emit("prompt", prompt=prompt)
 
@@ -184,6 +190,7 @@ class HostedServer(bc.Server):
         print(f"[room] {text}", flush=True)
 
     def broadcast(self, msg):
+        # 先走標準廣播，再通知 Hub 同步網頁房主面板和房間目錄。
         super().broadcast(msg)
         self.hub.host_changed.set()
 
@@ -207,6 +214,7 @@ class Peer:
     def emit(self, event, **data):
         if self.ws.closed:
             return
+        # BC 收訊端只將事件排隊。瀏覽器太慢時關閉該分頁連線，避免一直堆積。
         try:
             self.outbox.put_nowait({"event": event, **data})
         except asyncio.QueueFull:
@@ -237,6 +245,7 @@ class Peer:
         self.emit("walk", online=False, positions={})
 
     async def watch_walk(self, client, rid, directory):
+        # 走動狀態從目錄的 WebSocket 取得。BC 連線由 BrowserClient 單獨維護。
         try:
             async with self.hub.http.ws_connect(directory + f"/rooms/{rid}/walk", heartbeat=15,
                                                 max_msg_size=32768) as socket:
@@ -279,6 +288,7 @@ class Peer:
             host, port, rid = d.get("host"), d.get("port"), d.get("room_id")
             if not isinstance(host, str) or not 1 <= len(host) <= 253 or type(port) is not int or not 1 <= port <= 65535:
                 raise ValueError("請填入有效主機位址與埠號")
+            # 每個分頁只有一個 BC 玩家連線。換桌時，舊連線和走動訂閱一併清理。
             await self.disconnect()
             connect_host, self.room_id = await self.hub.resolve_target(self, host, port, rid)
             self.avatar_uploaded = False
@@ -344,6 +354,7 @@ class Hub:
             self.client_log_dir = Path(self.client_log_dir)
 
     async def resolve_target(self, peer, host, port, rid):
+        # 從房間列表加入時，重新核對目錄中的位址。直接連線也可在符合本機房間時對應到目錄。
         if rid:
             room = (await self.directory_call("GET", f"/rooms/{rid}"))["room"]
             if room["host"] != host or room["port"] != port:
@@ -448,6 +459,7 @@ class Hub:
         self.closing = True
         server = self.hosted
         try:
+            # 停止本局和監聽後，依序收掉玩家連線、AI 子行程、日誌和目錄項目。
             if self.host_task:
                 self.host_task.cancel()
                 with contextlib.suppress(asyncio.CancelledError):
@@ -487,6 +499,7 @@ class Hub:
                     except Exception:
                         self.directory_online = False
                     self.broadcast("directory", url=self.directory_url, online=self.directory_online)
+                # 同輪同步中，同房間的瀏覽器共用一次目錄查詢。
                 room_cache = {}
                 for peer in list(self.peers):
                     c = peer.client
@@ -552,6 +565,7 @@ class Hub:
         self.http = ClientSession(timeout=ClientTimeout(total=4))
         directory_runner = None
         if not self.directory_url:
+            # 沒指定共用目錄時，本機 UI 用獨立的 loopback 埠啟動一份目錄。
             directory_runner = web.AppRunner(Directory().app())
             await directory_runner.setup()
             site = web.TCPSite(directory_runner, "127.0.0.1", 0)

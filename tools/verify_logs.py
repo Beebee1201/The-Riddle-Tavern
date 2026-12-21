@@ -110,6 +110,7 @@ def check_lobby(rows, client, initial, players):
 def verify(path):
     rows = read_rows(path)
     check(rows, "未完成，空檔案")
+    # 玩家日誌以 server 為對象。伺服器日誌以玩家 ID 或 IP 與埠號為對象。
     client = rows[0]["peer"] == "server"
     check(all((r["peer"] == "server") == client for r in rows), "混用了伺服器與玩家紀錄")
     public = events(rows, client)
@@ -126,6 +127,7 @@ def verify(path):
         check(bc.is_int(rules[k]) and rules[k] > 0, f"{k} 無效")
     for k in ("guess_timeout", "feedback_timeout", "commit_timeout", "reveal_timeout"):
         check(type(rules[k]) in (int, float) and rules[k] > 0 and math.isfinite(rules[k]), f"{k} 無效")
+    # COMMIT、GUESS 等操作對玩家端是送出，對伺服器端是收到。
     incoming = "send" if client else "recv"
     ids = check_lobby(rows[:first], client, initial, start["players"])
     if not client:
@@ -180,6 +182,7 @@ def verify(path):
         return False
 
     def actions(begin, stop, kind):
+        # 先收集兩個階段公告之間的嘗試和錯誤，找出被拒絕的動作後再比對有效訊息。
         attempts, pending, rejected = [], {}, set()
         context = rows[begin]["msg"]
         turn, actor = context.get("turn_id"), context.get("guesser")
@@ -219,6 +222,7 @@ def verify(path):
             found[p] = message
         return found
 
+    # public 已合併重複廣播。游標逐則核對公告，原始動作仍從 rows 的對應區間比對。
     pos = 1
 
     def take(kind):
@@ -269,6 +273,7 @@ def verify(path):
 
     alive = order
     while len(alive) > 1 and tid < rules["max_turns"]:
+        # 以自己的輪轉游標和存活名單推算本回合猜測者，再核對伺服器公布的內容。
         ti, turn = take("TURN")
         tid += 1
         last = (last + 1) % len(order)
@@ -321,6 +326,7 @@ def verify(path):
                 if p not in forfeits:
                     eliminated.append(p)
                 elif not client:
+                    # 伺服器有每位收件者的紀錄，可用它核對公布前斷線的特例。
                     check(not any(row["dir"] == "send" and row["peer"] == p
                                   and row["msg"] == result for row in rows[ri:]),
                           f"第 {tid} 回合 {p} 仍收到 TURN_RESULT，不應因斷線棄權")

@@ -26,6 +26,7 @@ LABELS = {
 
 def feedback_code(guess: str, secret: str) -> int:
     a = sum(g == s for g, s in zip(guess, secret))
+    # 把 A/B 組合編成單一整數。B 最多為 4，所以 A 每加 1 就換到另一組代碼。
     return 5 * a + len(set(guess) & set(secret)) - a
 
 
@@ -58,6 +59,7 @@ def select_guess(strategy, opponents, rng=None, histograms=python_histograms):
     opponents = [(p, list(c)) for p, c in opponents]
     if not opponents:
         return rng.randrange(len(NUMBERS))
+    # 單目標策略只看候選最少的對手。多人策略則會拿同一個猜測逐一評估。
     target, candidates = min(opponents, key=lambda row: len(row[1]))
     if not candidates:
         return rng.randrange(len(NUMBERS))
@@ -66,14 +68,18 @@ def select_guess(strategy, opponents, rng=None, histograms=python_histograms):
             return rng.choice(candidates)
         pool = candidates if len(candidates) <= 150 else rng.sample(candidates, 150)
         sample = candidates if len(candidates) <= 500 else rng.sample(candidates, 500)
+        # 同一種 A/B 回報對應一組候選。收到實際回報時，試算保留的是對應的那一組。
         rows = histograms(pool, sample)
         if strategy == 'baseline':
+            # Most-parts 只數有多少種回報，不考慮各組內有多少候選。
             keys = [len(h) for h in rows]
         elif strategy == 'entropy':
             keys = [entropy(h) for h in rows]
         elif strategy == 'expected':
+            # 候選越多的組出現機率越高，出現後也留下越多候選，所以期望值用組大小的平方。
             keys = [-sum(v*v for v in h.values()) / len(sample) for h in rows]
         else:
+            # Minimax 看候選最多的那組，以收到最不利回報時仍剩多少候選來評分。
             keys = [-max(h.values()) for h in rows]
         return pool[max(range(len(pool)), key=keys.__getitem__)]
 
@@ -82,6 +88,7 @@ def select_guess(strategy, opponents, rng=None, histograms=python_histograms):
     known = Counter(c[0] for _, c in opponents if len(c) == 1)
     if known:
         return max(known, key=known.get)
+    # 一次猜測會得到多人的回報，候選池取各對手候選的聯集，保留第一次出現的順序。
     union = list(dict.fromkeys(s for _, c in opponents for s in c))
     pool = union if len(union) <= 150 else rng.sample(union, 150)
     information = [0.0] * len(pool)
@@ -97,8 +104,10 @@ def select_guess(strategy, opponents, rng=None, histograms=python_histograms):
             # Hybrid averages information as a fraction of remaining uncertainty.
             information[i] += (h_value / math.log2(len(c)) if strategy == 'hybrid'
                                else h_value)
+            # 猜測必須在完整候選內才有機會猜中。此項使用完整集合，並假設各答案等可能。
             kills[i] += (1.0 / len(c) if pool[i] in membership else 0.0)
     if strategy == 'multi_entropy':
+        # 先比較各對手資訊熵的總和。資訊量相同時，比較預期能當場猜中的人數。
         keys = [(information[i], kills[i]) for i in range(len(pool))]
     else:
         # Predeclared weight; not fitted to the benchmark outcomes.

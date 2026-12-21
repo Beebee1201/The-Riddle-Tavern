@@ -52,6 +52,7 @@ async function layer(name, color, frame=0, row=2) {
 }
 async function drawAvatar(canvas, avatar = DEFAULT, pose={frame:0,row:2}) {
   if(!canvas) return;
+  // 圖層非同步載入。載完時只畫這塊 Canvas 最新一次要求的造型和動作。
   const id = (renderIds.get(canvas)||0)+1; renderIds.set(canvas,id);
   const a = normalizeAvatar(avatar), L=CATALOG.layers;
   try {
@@ -106,6 +107,7 @@ function setView(view) {
   if(changed)window.scrollTo({top:0,behavior:'instant'});
 }
 function resetGame() {
+  // 換桌時重設玩家、表單和對局紀錄，個人設定則可帶到下一桌。
   Object.assign(S,{connected:false,me:null,capacity:6,players:{},order:[],alive:[],statuses:{},feedback:{},avatars:{},prompt:null,secret:null,turn:0,phase:'LOBBY',guesser:null,history:[],selectedPlayer:null,interactionUntil:0,walkOnline:false});
   seatBubbles.clear();seatSignature='';clearTimeout(interactionTimer);
   $('#ranking').hidden=true;$('#ranking').innerHTML='';$('#chat-log').innerHTML='';renderHistory();renderAction();renderSeats();
@@ -119,6 +121,7 @@ function connect() {
   S.ws.onmessage=e=>{try{event(JSON.parse(e.data));}catch(err){console.error(err);toast('有一則訊息無法顯示。','error');}};
 }
 function event(d) {
+  // WebSocket 事件也包含房間目錄和表單。只有 protocol 封裝的是 BC 伺服器訊息。
   switch(d.event) {
     case 'hello': S.options=d.options;S.directory=d.directory;S.cloud=!!d.cloud;S.publicHost=d.public_host;$('#directory-url').value=d.directory;
       if(S.cloud){
@@ -154,6 +157,7 @@ function onProtocol(m) {
     case 'WELCOME':S.me=m.player_id;S.avatars[S.me]=S.profile.avatar;$('#game-identity').textContent=`你是 ${m.player_id}`;addChat('system','已加入房間，打聲招呼吧。');break;
     case 'LOBBY':S.players=Object.fromEntries(m.players.map(p=>[p.id,p]));S.order=m.players.map(p=>p.id);S.capacity=m.max_players;S.alive=[...S.order];S.phase='LOBBY';break;
     case 'GAME_START':S.players=Object.fromEntries(m.players.map(p=>[p.id,p]));S.order=m.order;S.alive=[...m.order];S.capacity=m.order.length;S.phase='COMMIT';addChat('system','遊戲開始！請設定自己的答案。');break;
+    // 承諾階段可能有人離場，後續座位以實際參賽名單為準。
     case 'COMMITS':S.order=m.order;S.alive=[...m.order];break;
     case 'TURN':S.phase='PLAY';S.turn=m.turn_id;S.guesser=m.guesser;S.currentGuess=null;S.alive=m.alive;S.feedback={};break;
     case 'GUESS_MADE':S.currentGuess=m.guess;break;
@@ -163,6 +167,7 @@ function onProtocol(m) {
       for(const [field,status] of [['eliminated','GUESSED'],['forfeited','FORFEIT'],['disqualified','DQ']])for(const id of m[field]){S.statuses[id]=status;S.alive=S.alive.filter(p=>p!==id);}
       S.history.unshift(m);renderHistory();break;
     case 'REVEALED':
+      // 回合結果先顯示被猜中，後續揭示若失敗才改為取消資格。
       if(m.verdict!=='OK'){
         S.statuses[m.player]='DQ';
         S.alive=S.alive.filter(id=>id!==m.player);
@@ -312,12 +317,14 @@ function renderAction() {
       if(a+b>4||(a===3&&b===1))return toast('這個 A／B 組合不可能成立。','error');
       const modified=a!==p.a||b!==p.b;
       if(modified&&!await confirmAction('確認修改回報？',`實際是 ${p.a}A${p.b}B，你即將回報 ${a}A${b}B。不實回報會在驗證時被取消資格。`,'仍要送出',p))return;
+      // 等確認視窗期間可能已逾時或換回合。送出前再比對目前的表單和期限。
       if(feedbackIsOpen(p))send({op:'action',kind:'feedback',a,b,confirmed:modified});
     };
   }
   tick();
 }
 function tick(){
+  // 每次依截止時間重算秒數，避免切換分頁時倒數落後。
   const timer=$('.timer'),p=S.prompt;
   if(!timer||!p)return;
   const seconds=Math.max(0,Math.ceil(p.expires-Date.now()/1000));
