@@ -255,7 +255,12 @@ def verify(path):
             if not cands[p]:
                 dq.append(p)
             elif a == 4:
-                eliminated.append(p)
+                if p not in forfeits:
+                    eliminated.append(p)
+                elif not client:
+                    check(not any(row["dir"] == "send" and row["peer"] == p
+                                  and row["msg"] == result for row in rows[ri:]),
+                          f"第 {tid} 回合 {p} 仍收到 TURN_RESULT，不應因斷線棄權")
         check(result["eliminated"] == eliminated and result["disqualified"] == dq
               and not set(forfeits).intersection(eliminated + dq), f"第 {tid} 回合淘汰或失格判定錯誤")
         for group, status in ((eliminated, "GUESSED"), (dq, "DQ"), (forfeits, "FORFEIT")):

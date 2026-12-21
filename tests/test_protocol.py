@@ -1,5 +1,6 @@
 """Regressions for protocol boundaries and client connection shutdown."""
 import asyncio
+import contextlib
 import io
 import json
 import tempfile
@@ -10,6 +11,7 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock, patch
 
 import bc
+from tools.verify_logs import verify
 
 
 class ServerProtocolTests(unittest.IsolatedAsyncioTestCase):
@@ -103,6 +105,68 @@ class ServerProtocolTests(unittest.IsolatedAsyncioTestCase):
         self.server.phase = "LOBBY"
         self.server.players = {}
         await self.connect()
+
+    async def test_missing_lf_at_eof_is_logged_and_rejected(self):
+        reader, writer = await self.connect()
+        raw = bc.encode({"type": "PING", "nonce": "missing-lf"}).rstrip(b"\n")
+        writer.write(raw)
+        writer.write_eof()
+        reply = await self.receive(reader)
+        self.assertEqual(reply.get("code"), "BAD_JSON", reply)
+        self.assertFalse(reply["fatal"])
+        rows = self.log_path.read_text(encoding="utf-8").splitlines()
+        self.assertEqual(json.loads(rows[-2])["msg"], bc.raw_message(raw))
+        self.assertEqual(await asyncio.wait_for(reader.read(), 2), b"")
+
+    async def test_four_a_then_disconnect_before_turn_result_forfeits(self):
+        self.server.a = SimpleNamespace(
+            host="127.0.0.1", players=3, bots=0, log_dir=self.folder.name, guess_timeout=3,
+            feedback_timeout=3, commit_timeout=3, reveal_timeout=3, max_turns=1, max_skips=3)
+        self.server.logf.close()
+
+        async def until(reader, kind):
+            while True:
+                message = await self.receive(reader)
+                self.assertNotEqual(message["type"], "ERROR")
+                if message["type"] == kind:
+                    return message
+
+        async def send(writer, **message):
+            writer.write(bc.encode(message))
+            await writer.drain()
+
+        with patch("bc.random.shuffle"):
+            game = asyncio.create_task(self.server.run_game())
+            try:
+                guesser, first = await self.connect(name="猜測者")
+                leaving, second = await self.connect(name="將斷線者")
+                _, third = await self.connect(name="其他回報者")
+                for writer, number in [(first, "0123"), (second, "1234"), (third, "5678")]:
+                    await send(writer, type="COMMIT", commit=bc.make_commit(number, "0" * 32))
+                await until(guesser, "TURN")
+                await send(first, type="GUESS", turn_id=1, guess="1234")
+                await until(leaving, "GUESS_MADE")
+                await send(second, type="FEEDBACK", turn_id=1, a=4, b=0)
+                await send(second, type="BYE")
+                self.assertEqual(await asyncio.wait_for(leaving.read(), 2), b"")
+                await send(third, type="FEEDBACK", turn_id=1, a=0, b=0)
+                result = await until(guesser, "TURN_RESULT")
+                self.assertEqual(result["forfeited"], ["p2"])
+                self.assertEqual(result["eliminated"], [])
+                self.assertEqual(result["results"][0], {"player": "p2", "a": 4, "b": 0})
+                await until(guesser, "REVEAL_REQUEST")
+                await send(first, type="REVEAL", secret="0123", salt="0" * 32)
+                await send(third, type="REVEAL", secret="5678", salt="0" * 32)
+                ranking = (await until(guesser, "GAME_OVER"))["ranking"]
+                self.assertEqual(ranking[-1]["status"], "FORFEIT")
+                await game
+                path, = Path(self.folder.name).glob("*-????????????.jsonl")
+                self.assertIn("MAX_TURNS", verify(path))
+            finally:
+                if not game.done():
+                    game.cancel()
+                    with contextlib.suppress(asyncio.CancelledError):
+                        await game
 
     async def test_unknown_large_number_is_ignored_and_logged_as_a_number(self):
         reader, writer = await self.connect()
@@ -228,6 +292,31 @@ class ClientProtocolTests(unittest.IsolatedAsyncioTestCase):
             record = json.loads(path.read_text(encoding="utf-8").splitlines()[-1])
             self.assertEqual(record["dir"], "recv")
             self.assertEqual(record["msg"], bc.raw_message(raw))
+
+    async def test_unterminated_server_ping_is_not_processed(self):
+        raw = b'{"type":"PING"}'
+        _, _, sent = await self.run_client(bc.HumanClient, [raw])
+        self.assertEqual([msg["type"] for msg in sent], ["HELLO"])
+        path, = self.log_dir.glob("*.jsonl")
+        self.assertEqual(json.loads(path.read_text(encoding="utf-8").splitlines()[-1])["msg"],
+                         bc.raw_message(raw))
+
+    async def test_player_does_not_write_into_a_server_log_directory(self):
+        server_log = self.log_dir / "20261221-130000-0123456789ab.jsonl"
+        server_log.touch()
+        with patch("bc.sys.stderr") as stderr:
+            _, _, sent = await self.run_client(bc.AIClient, [{"type": "PING"}])
+        self.assertTrue(stderr.write.called)
+        self.assertEqual(sent[-1], {"type": "PONG"})
+        self.assertEqual(list(self.log_dir.iterdir()), [server_log])
+
+    async def test_server_refuses_a_directory_with_a_renamed_player_log(self):
+        player_log = self.log_dir / "saved-player.jsonl"
+        player_log.write_text(bc.encode_log("send", "server", {"type": "BYE"}), encoding="utf-8")
+        server = bc.Server(SimpleNamespace(log_dir=self.log_dir))
+        with self.assertRaises(bc.LogDirectoryConflict):
+            await server.run_game()
+        self.assertEqual(list(self.log_dir.iterdir()), [player_log])
 
     async def test_unwritable_log_does_not_stop_a_player(self):
         self.log_dir = self.log_dir / "occupied"

@@ -282,7 +282,7 @@ python test-results/spec-audit/audit.py
 | 原版頂層常數與格式限制 | 全部相同，包括 `BC/1.0`、5040、4096、HELLO 時限、錯誤上限、待送佇列上限、合法回報集合、數字及雜湊格式的正規表示式。 |
 | 原版必要命令宣告 | 20 個 `add_parser/add_argument` AST 宣告均保留，含 server/client/ai、必要選項、型別與預設值。另有 ui、directory 與 client-log-dir 的附加宣告。 |
 | 原版與現版明確建構的 BC 訊息 | 帶有字面值 type 的 JSON 物件，其訊息類型與欄位集合相同。此檢查針對靜態模板，不能單獨證明所有執行時內容與時序。 |
-| 遊戲核心及欄位驗證 | `Server.run_game/collect_reveals/serve/on_hello/on_commit/on_feedback/on_reveal/on_chat`、`score/valid_number/valid_text/is_int/decode_line/make_commit/verify_reveal/compute_ranking`、`Client.commit_secret`、AI 的猜測與承諾及回報函式，AST 均與老師原版相同。`Server.start_console()` 在這一輪比對時也相同，後續修正見第 10 節。 |
+| 遊戲核心及欄位驗證 | 當時 `Server.run_game/collect_reveals/serve/start_console/on_hello/on_commit/on_feedback/on_reveal/on_chat`、`score/valid_number/valid_text/is_int/decode_line/make_commit/verify_reveal/compute_ranking`、`Client.commit_secret`、AI 的猜測與承諾及回報函式，AST 均與老師原版相同。後續的命令列開局修正見第 10 節，回合、訊息解析與日誌修正見第 12 節。 |
 | 原版自測案例 | 專案副本的 11 個原始 test_* 函式均相同。副本改過的連線建立、啟動探測及 main 清理不能算「原檔完全未改」。 |
 | 老師未修改的原版自測 | 直接執行課程資料夾的 bc_selftest.py，測專案版伺服器，**48/48 通過、0 略過**。結果位於 `test-results/teacher-check-20261221-170658/result.json`。原版工具在 Windows 收尾有 `Event loop is closed` 警告，測試結束碼為 0。 |
 | 老師原版 server ＋專案 AI | 直接啟動課程原版 server，另接專案版 AI，與原版內建 AI 對戰。第 11 回合 LAST_PLAYER 結束，伺服器日誌沒有 ERROR。輸出於上述 teacher-check 目錄的 `teacher-server/`。 |
@@ -328,3 +328,18 @@ python test-results/spec-audit/audit.py
 - 「和 AI 練一局」使用固定埠號 `15040`。已有房間使用該埠時，先關閉原房間，或用「建立房間」選其他空閒埠號。本機瀏覽器測試在一批分頁關閉後出現一次 Windows 的連線重設訊息，後續開房與對局順利完成。
 
 上述結果涵蓋 Windows 本機網頁 DEMO，以及命令列提早開局。瀏覽器結果保存在 `test-results/demo-verified/browser-results.json`，日誌驗證在同目錄的 `log-review.txt`。專案自測與命令列檢查在 `test-results/demo-final/`，課程原版自測在 `test-results/demo-final-selftest/result.json`。
+
+## 12. 回合斷線、訊息換行與日誌目錄
+
+| 原本的落差 | 規範依據 | 修改內容 |
+| --- | --- | --- |
+| 玩家回報 `4A0B` 後，在 `TURN_RESULT` 前斷線，仍可能被列為「被猜中」，接著因未揭示被取消資格。 | §12.6（第 17 頁）規定在 `TURN_RESULT` 前斷線的存活玩家列入當回合 `forfeited`，`BYE` 等同斷線。§12.3.9（第 17 頁）的淘汰揭示要求發送給仍連線的被猜中者。 | `Server.run_game()` 保留已收到的合法回報，但只將仍連線的 `4A0B` 回報者列為被猜中。先斷線者列為棄權，不進入淘汰揭示。公開一致性檢查仍會執行。`tools/verify_logs.py` 同步核對此情況，不再要求對該棄權者揭示。 |
+| TCP 結束時，沒有 LF 的最後一段資料如果剛好是完整 JSON，原本仍可能被當成有效訊息。 | §8.3.1、§8.3.3–4（第 11 頁）規定訊息以 LF 結尾、可接受 CRLF，每則含 LF 至多 4096 位元組。§13（第 17–18 頁）規定無法解析的訊息用 `BAD_JSON` 處理。 | 共用的 `decode_line()` 要求 LF 結尾。伺服器將缺 LF 的最後一段記為 `raw`，回覆既有的非致命 `BAD_JSON`，且不執行內容。命令列與網頁玩家共用解析方式，碰到這種資料會記錄並結束該次通訊。空白行、LF／CRLF 與超長行的既有處理保留。 |
+| 獨立啟動的玩家可把 `--client-log-dir` 指向伺服器日誌目錄，造成混存。 | §5.6（第 7 頁）規定伺服器日誌目錄只能有伺服器日誌。玩家另存屬建議項，且不得寫進伺服器目錄。 | 伺服器和玩家共用開檔檢查，透過本專案的日誌檔名，或更名檔案的第一筆 `peer` 紀錄辨識另一方日誌。偵測到衝突時，玩家顯示警告並略過本次存檔，仍能對局。伺服器則回報目錄衝突，停止準備該局。檢查與檔名辨識在本機進行，沿用既有日誌格式和 BC/1.0 訊息。 |
+
+### 12.1 驗證結果
+
+- 修改前，新增案例重現了 `4A0B` 斷線漏列棄權、雙方處理未終止的 PING，以及獨立 AI 寫進伺服器日誌目錄。
+- 修改後，全套專案測試 **43/43 通過**。真實 TCP 案例確認已收到的 `4A0B` 保留在 `results`，玩家的最終狀態為 `FORFEIT`，伺服器日誌通過離線重算。LF 案例確認原始資料有留存，雙方都不再把未終止的 PING 當成有效訊息。
+- 命令列實測讓獨立 AI 和伺服器選同一目錄。AI 顯示警告後繼續對局，伺服器與內建 AI 分別存檔，2 份日誌均通過驗證。反向讓伺服器選一個已有玩家日誌的目錄，也確認它會回報錯誤，且不新增伺服器日誌。
+- 老師未修改的原版 `bc_selftest.py` **48/48 通過**、0 略過。完整輸出在 `test-results/spec-fixes/` 的 `before.txt`、`after.txt`、`shared-directory-smoke.txt` 和 `selftest/`。
