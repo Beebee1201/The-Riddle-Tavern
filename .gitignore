@@ -12,3 +12,4 @@ test-results-*.json
 !.env.example
 *.pem
 *.key
+老師要求/
