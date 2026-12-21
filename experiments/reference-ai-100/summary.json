@@ -1,0 +1,30 @@
+{
+  "games": 100,
+  "paired_blocks": 50,
+  "completed_games": 100,
+  "wins": 57,
+  "draws": 0,
+  "losses": 43,
+  "win_rate": 0.57,
+  "win_rate_standard_error": 0.05891883036371794,
+  "win_rate_ci95_paired_bootstrap": [
+    0.45,
+    0.68
+  ],
+  "mean_rank": 1.43,
+  "mean_rank_games": 100,
+  "mean_game_turns": 8.75,
+  "mean_game_turns_games": 100,
+  "ours_first_games": 50,
+  "reference_first_games": 50,
+  "ours_failure_games": 0,
+  "reference_failure_games": 0,
+  "ours_error_messages": 0,
+  "reference_error_messages": 0,
+  "server_logs_verified": 100,
+  "all_reveals_ok_games": 100,
+  "guess_response_ms_mean": 38.789124175264185,
+  "guess_response_ms_p95": 85.99996566772461,
+  "guess_response_ms_max": 114.00008201599121,
+  "guess_responses_over_2s": 0
+}

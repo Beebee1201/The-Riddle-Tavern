@@ -1,0 +1,2 @@
+# Preserve exact bytes of experimental evidence and archived source hashes.
+/experiments/reference-ai-100/** -text

@@ -2,7 +2,7 @@
 
 ## README 與小組資料
 
-ZIP 根目錄的 README.md 直接取自 GitHub 專案根目錄同一檔案，不另外產生簡版。成員為 B1329054 陳立峰、B1329008 張智翔，分工欄依組員要求留白。繳交前請填實際分工與正式組別代碼，再重建 ZIP；不要直接修改壓縮檔內的第二份 README。
+ZIP 根目錄的 README.md 直接取自專案根目錄同一檔案，不另外產生簡版。成員為 B1329054 陳立峰、B1329008 張智翔，實際分工見根目錄 README。更新 README 後請同步 GitHub 並重建 ZIP，確保兩份內容相同。
 
 ## 封裝與驗證
 
@@ -18,9 +18,9 @@ python tools/package_submission.py
 
 - `.git`、`.venv`、`.env`、SSH／TLS 金鑰與憑證、私人工作目錄及期中講稿。
 - `logs/`、`client-logs/`、`bot-logs/`、`test-results/` 的執行日誌和審核備份。
-- 大型實驗原始 `games.jsonl`、`score-matrix.npy`、`depths.npz`，以及實驗過程的逐局 TCP 日誌。程式 ZIP 只附明確列出的報告、summary/results JSON，故報告中提到的完整原始證據可能不在這份 ZIP。
+- 其他大型實驗的原始 `games.jsonl`、`score-matrix.npy`、`depths.npz` 與逐局日誌。`experiments/reference-ai-100/` 是明確選取的證據附件，包含 100 局對課程參考 AI 的報告、逐局資料、伺服器與本組玩家日誌及來源快照。
 
-如老師要求完整測試證據，請另行整理實際自測輸出、參考伺服器與跨組對局日誌，以及實驗資料作為證據附件；先檢查是否含不必要個人資訊。它們不是執行遊戲所需的程式資產，不要把 SSH 私鑰混進證據包。
+100 局實驗的重跑命令與統計說明見 `experiments/reference-ai-100/REPORT.md`。這份實驗使用課程原版 AI 在本機實際 TCP 對戰，與正式參考伺服器或跨組對局的日誌分開。自測完整輸出與跨組日誌可依繳交欄位另外附上；不要把 SSH 私鑰混進證據包。
 
 ## 重新產生實驗資料
 

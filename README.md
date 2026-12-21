@@ -211,6 +211,12 @@ python bc.py ui --directory http://DIRECTORY_HOST:8090
 
 上述結論適用於本次多人模擬條件；雙人對戰另有比較，完整方法、信賴區間與結果見 [AI 驗證報告](experiments/ai-validation/REPORT.md)。另提供 `lookahead` 前瞻選數與 `--secret-strategy robust` 秘密設定選項，說明見 [進階策略實驗](experiments/secret-model/REPORT.md)。
 
+### 對課程參考 AI 的 100 局實測
+
+最強模式與課程提供的原版 `BC-ref/0.9` AI，透過本機 TCP 進行 **100 局雙人對戰**，雙方各先手 50 局。本組取得 **57 勝、43 負，勝率 57%**，平均名次 **1.43**、平均每局 **8.75 回合**；雙方沒有協定錯誤、棄權或失格，全部揭示驗證通過。
+
+完整測試設定、信賴區間、逐局結果與原始日誌，見 [100 局參考 AI 對戰實驗報告](experiments/reference-ai-100/REPORT.md)。報告與證據皆附於專案的 `experiments/reference-ai-100/` 目錄。
+
 ## 程式架構與技術
 
 ```text

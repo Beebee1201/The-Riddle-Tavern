@@ -1,0 +1,1328 @@
+{
+  "seed": 20261222,
+  "games": 100,
+  "started_at_utc": "2026-12-21T18:06:48.583947+00:00",
+  "python": "3.12.14",
+  "platform": "Windows-11-10.0.26300-SP0",
+  "source_sha256": {
+    "bc.py": "835f6bd0f139bce803c51455ef7196408325b06114ecb824da75e28ac2354d8f",
+    "bcai.py": "925d3a76c594f6a6a7f88d5c8a9725ae6ed5e0857e508c57724076a56cf66466",
+    "bcadvanced.py": "ffdd3ee98f88c95ed92df427ac871ea6e9ade2044477e3fa9b722335471e47e7",
+    "reference_bc.py": "8dc717c0551e3754aaa6cecf37d60cfbe113b4c8d203589fa23b02d5f2bb2f66",
+    "benchmark_reference_ai.py": "4f372be976094bc728fea7163cb510ebc3c2b5940cb06a6e6067f1c811e1ea38"
+  },
+  "schedule": [
+    {
+      "game_number": 1,
+      "pair": 1,
+      "registration_order": [
+        "ours",
+        "reference"
+      ],
+      "seeds": {
+        "server": 51239774593453,
+        "ours": 121034401048751,
+        "reference": 85622516154809
+      }
+    },
+    {
+      "game_number": 2,
+      "pair": 1,
+      "registration_order": [
+        "reference",
+        "ours"
+      ],
+      "seeds": {
+        "server": 51239774593453,
+        "ours": 121034401048751,
+        "reference": 85622516154809
+      }
+    },
+    {
+      "game_number": 3,
+      "pair": 2,
+      "registration_order": [
+        "ours",
+        "reference"
+      ],
+      "seeds": {
+        "server": 216310199183315,
+        "ours": 92782729691526,
+        "reference": 91795363416424
+      }
+    },
+    {
+      "game_number": 4,
+      "pair": 2,
+      "registration_order": [
+        "reference",
+        "ours"
+      ],
+      "seeds": {
+        "server": 216310199183315,
+        "ours": 92782729691526,
+        "reference": 91795363416424
+      }
+    },
+    {
+      "game_number": 5,
+      "pair": 3,
+      "registration_order": [
+        "ours",
+        "reference"
+      ],
+      "seeds": {
+        "server": 270310888450032,
+        "ours": 241630760871175,
+        "reference": 55773595755534
+      }
+    },
+    {
+      "game_number": 6,
+      "pair": 3,
+      "registration_order": [
+        "reference",
+        "ours"
+      ],
+      "seeds": {
+        "server": 270310888450032,
+        "ours": 241630760871175,
+        "reference": 55773595755534
+      }
+    },
+    {
+      "game_number": 7,
+      "pair": 4,
+      "registration_order": [
+        "ours",
+        "reference"
+      ],
+      "seeds": {
+        "server": 268070242968665,
+        "ours": 150817204328021,
+        "reference": 41455476748915
+      }
+    },
+    {
+      "game_number": 8,
+      "pair": 4,
+      "registration_order": [
+        "reference",
+        "ours"
+      ],
+      "seeds": {
+        "server": 268070242968665,
+        "ours": 150817204328021,
+        "reference": 41455476748915
+      }
+    },
+    {
+      "game_number": 9,
+      "pair": 5,
+      "registration_order": [
+        "ours",
+        "reference"
+      ],
+      "seeds": {
+        "server": 16830390005546,
+        "ours": 20031744422057,
+        "reference": 61738022248241
+      }
+    },
+    {
+      "game_number": 10,
+      "pair": 5,
+      "registration_order": [
+        "reference",
+        "ours"
+      ],
+      "seeds": {
+        "server": 16830390005546,
+        "ours": 20031744422057,
+        "reference": 61738022248241
+      }
+    },
+    {
+      "game_number": 11,
+      "pair": 6,
+      "registration_order": [
+        "ours",
+        "reference"
+      ],
+      "seeds": {
+        "server": 67437719178456,
+        "ours": 45319345862191,
+        "reference": 264950138776833
+      }
+    },
+    {
+      "game_number": 12,
+      "pair": 6,
+      "registration_order": [
+        "reference",
+        "ours"
+      ],
+      "seeds": {
+        "server": 67437719178456,
+        "ours": 45319345862191,
+        "reference": 264950138776833
+      }
+    },
+    {
+      "game_number": 13,
+      "pair": 7,
+      "registration_order": [
+        "ours",
+        "reference"
+      ],
+      "seeds": {
+        "server": 215097236527430,
+        "ours": 236737206293983,
+        "reference": 38483094704560
+      }
+    },
+    {
+      "game_number": 14,
+      "pair": 7,
+      "registration_order": [
+        "reference",
+        "ours"
+      ],
+      "seeds": {
+        "server": 215097236527430,
+        "ours": 236737206293983,
+        "reference": 38483094704560
+      }
+    },
+    {
+      "game_number": 15,
+      "pair": 8,
+      "registration_order": [
+        "ours",
+        "reference"
+      ],
+      "seeds": {
+        "server": 93166571103988,
+        "ours": 27419133837428,
+        "reference": 169204211167229
+      }
+    },
+    {
+      "game_number": 16,
+      "pair": 8,
+      "registration_order": [
+        "reference",
+        "ours"
+      ],
+      "seeds": {
+        "server": 93166571103988,
+        "ours": 27419133837428,
+        "reference": 169204211167229
+      }
+    },
+    {
+      "game_number": 17,
+      "pair": 9,
+      "registration_order": [
+        "ours",
+        "reference"
+      ],
+      "seeds": {
+        "server": 261794258267409,
+        "ours": 22497424253691,
+        "reference": 277880188368676
+      }
+    },
+    {
+      "game_number": 18,
+      "pair": 9,
+      "registration_order": [
+        "reference",
+        "ours"
+      ],
+      "seeds": {
+        "server": 261794258267409,
+        "ours": 22497424253691,
+        "reference": 277880188368676
+      }
+    },
+    {
+      "game_number": 19,
+      "pair": 10,
+      "registration_order": [
+        "ours",
+        "reference"
+      ],
+      "seeds": {
+        "server": 253403077454963,
+        "ours": 223567914508149,
+        "reference": 80357898039494
+      }
+    },
+    {
+      "game_number": 20,
+      "pair": 10,
+      "registration_order": [
+        "reference",
+        "ours"
+      ],
+      "seeds": {
+        "server": 253403077454963,
+        "ours": 223567914508149,
+        "reference": 80357898039494
+      }
+    },
+    {
+      "game_number": 21,
+      "pair": 11,
+      "registration_order": [
+        "ours",
+        "reference"
+      ],
+      "seeds": {
+        "server": 211570370275892,
+        "ours": 254341936978583,
+        "reference": 52688030328548
+      }
+    },
+    {
+      "game_number": 22,
+      "pair": 11,
+      "registration_order": [
+        "reference",
+        "ours"
+      ],
+      "seeds": {
+        "server": 211570370275892,
+        "ours": 254341936978583,
+        "reference": 52688030328548
+      }
+    },
+    {
+      "game_number": 23,
+      "pair": 12,
+      "registration_order": [
+        "ours",
+        "reference"
+      ],
+      "seeds": {
+        "server": 238868961490018,
+        "ours": 212953868170733,
+        "reference": 116293840348417
+      }
+    },
+    {
+      "game_number": 24,
+      "pair": 12,
+      "registration_order": [
+        "reference",
+        "ours"
+      ],
+      "seeds": {
+        "server": 238868961490018,
+        "ours": 212953868170733,
+        "reference": 116293840348417
+      }
+    },
+    {
+      "game_number": 25,
+      "pair": 13,
+      "registration_order": [
+        "ours",
+        "reference"
+      ],
+      "seeds": {
+        "server": 179765262912931,
+        "ours": 154434727928738,
+        "reference": 115507330090377
+      }
+    },
+    {
+      "game_number": 26,
+      "pair": 13,
+      "registration_order": [
+        "reference",
+        "ours"
+      ],
+      "seeds": {
+        "server": 179765262912931,
+        "ours": 154434727928738,
+        "reference": 115507330090377
+      }
+    },
+    {
+      "game_number": 27,
+      "pair": 14,
+      "registration_order": [
+        "ours",
+        "reference"
+      ],
+      "seeds": {
+        "server": 102248158681637,
+        "ours": 75676517737098,
+        "reference": 115887810970264
+      }
+    },
+    {
+      "game_number": 28,
+      "pair": 14,
+      "registration_order": [
+        "reference",
+        "ours"
+      ],
+      "seeds": {
+        "server": 102248158681637,
+        "ours": 75676517737098,
+        "reference": 115887810970264
+      }
+    },
+    {
+      "game_number": 29,
+      "pair": 15,
+      "registration_order": [
+        "ours",
+        "reference"
+      ],
+      "seeds": {
+        "server": 50424354568720,
+        "ours": 265904780892670,
+        "reference": 208350833010205
+      }
+    },
+    {
+      "game_number": 30,
+      "pair": 15,
+      "registration_order": [
+        "reference",
+        "ours"
+      ],
+      "seeds": {
+        "server": 50424354568720,
+        "ours": 265904780892670,
+        "reference": 208350833010205
+      }
+    },
+    {
+      "game_number": 31,
+      "pair": 16,
+      "registration_order": [
+        "ours",
+        "reference"
+      ],
+      "seeds": {
+        "server": 149098153537132,
+        "ours": 41583417162950,
+        "reference": 247611005054230
+      }
+    },
+    {
+      "game_number": 32,
+      "pair": 16,
+      "registration_order": [
+        "reference",
+        "ours"
+      ],
+      "seeds": {
+        "server": 149098153537132,
+        "ours": 41583417162950,
+        "reference": 247611005054230
+      }
+    },
+    {
+      "game_number": 33,
+      "pair": 17,
+      "registration_order": [
+        "ours",
+        "reference"
+      ],
+      "seeds": {
+        "server": 177355590311407,
+        "ours": 198617512724180,
+        "reference": 155280790731642
+      }
+    },
+    {
+      "game_number": 34,
+      "pair": 17,
+      "registration_order": [
+        "reference",
+        "ours"
+      ],
+      "seeds": {
+        "server": 177355590311407,
+        "ours": 198617512724180,
+        "reference": 155280790731642
+      }
+    },
+    {
+      "game_number": 35,
+      "pair": 18,
+      "registration_order": [
+        "ours",
+        "reference"
+      ],
+      "seeds": {
+        "server": 43356755766079,
+        "ours": 40103468938103,
+        "reference": 40119540552918
+      }
+    },
+    {
+      "game_number": 36,
+      "pair": 18,
+      "registration_order": [
+        "reference",
+        "ours"
+      ],
+      "seeds": {
+        "server": 43356755766079,
+        "ours": 40103468938103,
+        "reference": 40119540552918
+      }
+    },
+    {
+      "game_number": 37,
+      "pair": 19,
+      "registration_order": [
+        "ours",
+        "reference"
+      ],
+      "seeds": {
+        "server": 116815176511236,
+        "ours": 254681018833184,
+        "reference": 137730256886681
+      }
+    },
+    {
+      "game_number": 38,
+      "pair": 19,
+      "registration_order": [
+        "reference",
+        "ours"
+      ],
+      "seeds": {
+        "server": 116815176511236,
+        "ours": 254681018833184,
+        "reference": 137730256886681
+      }
+    },
+    {
+      "game_number": 39,
+      "pair": 20,
+      "registration_order": [
+        "ours",
+        "reference"
+      ],
+      "seeds": {
+        "server": 111081543974335,
+        "ours": 207458715120980,
+        "reference": 246662403091399
+      }
+    },
+    {
+      "game_number": 40,
+      "pair": 20,
+      "registration_order": [
+        "reference",
+        "ours"
+      ],
+      "seeds": {
+        "server": 111081543974335,
+        "ours": 207458715120980,
+        "reference": 246662403091399
+      }
+    },
+    {
+      "game_number": 41,
+      "pair": 21,
+      "registration_order": [
+        "ours",
+        "reference"
+      ],
+      "seeds": {
+        "server": 144702379480110,
+        "ours": 49053971485344,
+        "reference": 230649202285688
+      }
+    },
+    {
+      "game_number": 42,
+      "pair": 21,
+      "registration_order": [
+        "reference",
+        "ours"
+      ],
+      "seeds": {
+        "server": 144702379480110,
+        "ours": 49053971485344,
+        "reference": 230649202285688
+      }
+    },
+    {
+      "game_number": 43,
+      "pair": 22,
+      "registration_order": [
+        "ours",
+        "reference"
+      ],
+      "seeds": {
+        "server": 36348990303643,
+        "ours": 182023794226660,
+        "reference": 177230639536517
+      }
+    },
+    {
+      "game_number": 44,
+      "pair": 22,
+      "registration_order": [
+        "reference",
+        "ours"
+      ],
+      "seeds": {
+        "server": 36348990303643,
+        "ours": 182023794226660,
+        "reference": 177230639536517
+      }
+    },
+    {
+      "game_number": 45,
+      "pair": 23,
+      "registration_order": [
+        "ours",
+        "reference"
+      ],
+      "seeds": {
+        "server": 75843604583517,
+        "ours": 62487687939734,
+        "reference": 201542135015902
+      }
+    },
+    {
+      "game_number": 46,
+      "pair": 23,
+      "registration_order": [
+        "reference",
+        "ours"
+      ],
+      "seeds": {
+        "server": 75843604583517,
+        "ours": 62487687939734,
+        "reference": 201542135015902
+      }
+    },
+    {
+      "game_number": 47,
+      "pair": 24,
+      "registration_order": [
+        "ours",
+        "reference"
+      ],
+      "seeds": {
+        "server": 111598228751885,
+        "ours": 1365067808329,
+        "reference": 277104725835568
+      }
+    },
+    {
+      "game_number": 48,
+      "pair": 24,
+      "registration_order": [
+        "reference",
+        "ours"
+      ],
+      "seeds": {
+        "server": 111598228751885,
+        "ours": 1365067808329,
+        "reference": 277104725835568
+      }
+    },
+    {
+      "game_number": 49,
+      "pair": 25,
+      "registration_order": [
+        "ours",
+        "reference"
+      ],
+      "seeds": {
+        "server": 88630243502822,
+        "ours": 144479077985572,
+        "reference": 258245281171897
+      }
+    },
+    {
+      "game_number": 50,
+      "pair": 25,
+      "registration_order": [
+        "reference",
+        "ours"
+      ],
+      "seeds": {
+        "server": 88630243502822,
+        "ours": 144479077985572,
+        "reference": 258245281171897
+      }
+    },
+    {
+      "game_number": 51,
+      "pair": 26,
+      "registration_order": [
+        "ours",
+        "reference"
+      ],
+      "seeds": {
+        "server": 221065222601583,
+        "ours": 253431455107783,
+        "reference": 212333573317680
+      }
+    },
+    {
+      "game_number": 52,
+      "pair": 26,
+      "registration_order": [
+        "reference",
+        "ours"
+      ],
+      "seeds": {
+        "server": 221065222601583,
+        "ours": 253431455107783,
+        "reference": 212333573317680
+      }
+    },
+    {
+      "game_number": 53,
+      "pair": 27,
+      "registration_order": [
+        "ours",
+        "reference"
+      ],
+      "seeds": {
+        "server": 160795121220279,
+        "ours": 143406199599485,
+        "reference": 276320994858939
+      }
+    },
+    {
+      "game_number": 54,
+      "pair": 27,
+      "registration_order": [
+        "reference",
+        "ours"
+      ],
+      "seeds": {
+        "server": 160795121220279,
+        "ours": 143406199599485,
+        "reference": 276320994858939
+      }
+    },
+    {
+      "game_number": 55,
+      "pair": 28,
+      "registration_order": [
+        "ours",
+        "reference"
+      ],
+      "seeds": {
+        "server": 200745723203426,
+        "ours": 211930854975818,
+        "reference": 262001415729141
+      }
+    },
+    {
+      "game_number": 56,
+      "pair": 28,
+      "registration_order": [
+        "reference",
+        "ours"
+      ],
+      "seeds": {
+        "server": 200745723203426,
+        "ours": 211930854975818,
+        "reference": 262001415729141
+      }
+    },
+    {
+      "game_number": 57,
+      "pair": 29,
+      "registration_order": [
+        "ours",
+        "reference"
+      ],
+      "seeds": {
+        "server": 178391447088069,
+        "ours": 150684904915468,
+        "reference": 78762444786107
+      }
+    },
+    {
+      "game_number": 58,
+      "pair": 29,
+      "registration_order": [
+        "reference",
+        "ours"
+      ],
+      "seeds": {
+        "server": 178391447088069,
+        "ours": 150684904915468,
+        "reference": 78762444786107
+      }
+    },
+    {
+      "game_number": 59,
+      "pair": 30,
+      "registration_order": [
+        "ours",
+        "reference"
+      ],
+      "seeds": {
+        "server": 162508565098486,
+        "ours": 213337298539772,
+        "reference": 181790641760701
+      }
+    },
+    {
+      "game_number": 60,
+      "pair": 30,
+      "registration_order": [
+        "reference",
+        "ours"
+      ],
+      "seeds": {
+        "server": 162508565098486,
+        "ours": 213337298539772,
+        "reference": 181790641760701
+      }
+    },
+    {
+      "game_number": 61,
+      "pair": 31,
+      "registration_order": [
+        "ours",
+        "reference"
+      ],
+      "seeds": {
+        "server": 46738538840234,
+        "ours": 233439272481356,
+        "reference": 272517432977665
+      }
+    },
+    {
+      "game_number": 62,
+      "pair": 31,
+      "registration_order": [
+        "reference",
+        "ours"
+      ],
+      "seeds": {
+        "server": 46738538840234,
+        "ours": 233439272481356,
+        "reference": 272517432977665
+      }
+    },
+    {
+      "game_number": 63,
+      "pair": 32,
+      "registration_order": [
+        "ours",
+        "reference"
+      ],
+      "seeds": {
+        "server": 145622928362075,
+        "ours": 227843214401194,
+        "reference": 175180650536926
+      }
+    },
+    {
+      "game_number": 64,
+      "pair": 32,
+      "registration_order": [
+        "reference",
+        "ours"
+      ],
+      "seeds": {
+        "server": 145622928362075,
+        "ours": 227843214401194,
+        "reference": 175180650536926
+      }
+    },
+    {
+      "game_number": 65,
+      "pair": 33,
+      "registration_order": [
+        "ours",
+        "reference"
+      ],
+      "seeds": {
+        "server": 147643027010819,
+        "ours": 126966633109332,
+        "reference": 22419151673049
+      }
+    },
+    {
+      "game_number": 66,
+      "pair": 33,
+      "registration_order": [
+        "reference",
+        "ours"
+      ],
+      "seeds": {
+        "server": 147643027010819,
+        "ours": 126966633109332,
+        "reference": 22419151673049
+      }
+    },
+    {
+      "game_number": 67,
+      "pair": 34,
+      "registration_order": [
+        "ours",
+        "reference"
+      ],
+      "seeds": {
+        "server": 166325093794412,
+        "ours": 174836699904230,
+        "reference": 279974971241134
+      }
+    },
+    {
+      "game_number": 68,
+      "pair": 34,
+      "registration_order": [
+        "reference",
+        "ours"
+      ],
+      "seeds": {
+        "server": 166325093794412,
+        "ours": 174836699904230,
+        "reference": 279974971241134
+      }
+    },
+    {
+      "game_number": 69,
+      "pair": 35,
+      "registration_order": [
+        "ours",
+        "reference"
+      ],
+      "seeds": {
+        "server": 43969441397074,
+        "ours": 253151102821511,
+        "reference": 4008793597679
+      }
+    },
+    {
+      "game_number": 70,
+      "pair": 35,
+      "registration_order": [
+        "reference",
+        "ours"
+      ],
+      "seeds": {
+        "server": 43969441397074,
+        "ours": 253151102821511,
+        "reference": 4008793597679
+      }
+    },
+    {
+      "game_number": 71,
+      "pair": 36,
+      "registration_order": [
+        "ours",
+        "reference"
+      ],
+      "seeds": {
+        "server": 21976453482886,
+        "ours": 185750537574173,
+        "reference": 117524740269127
+      }
+    },
+    {
+      "game_number": 72,
+      "pair": 36,
+      "registration_order": [
+        "reference",
+        "ours"
+      ],
+      "seeds": {
+        "server": 21976453482886,
+        "ours": 185750537574173,
+        "reference": 117524740269127
+      }
+    },
+    {
+      "game_number": 73,
+      "pair": 37,
+      "registration_order": [
+        "ours",
+        "reference"
+      ],
+      "seeds": {
+        "server": 138234454516552,
+        "ours": 206461368510977,
+        "reference": 167012314377021
+      }
+    },
+    {
+      "game_number": 74,
+      "pair": 37,
+      "registration_order": [
+        "reference",
+        "ours"
+      ],
+      "seeds": {
+        "server": 138234454516552,
+        "ours": 206461368510977,
+        "reference": 167012314377021
+      }
+    },
+    {
+      "game_number": 75,
+      "pair": 38,
+      "registration_order": [
+        "ours",
+        "reference"
+      ],
+      "seeds": {
+        "server": 132940092863726,
+        "ours": 35242250445665,
+        "reference": 49691913627157
+      }
+    },
+    {
+      "game_number": 76,
+      "pair": 38,
+      "registration_order": [
+        "reference",
+        "ours"
+      ],
+      "seeds": {
+        "server": 132940092863726,
+        "ours": 35242250445665,
+        "reference": 49691913627157
+      }
+    },
+    {
+      "game_number": 77,
+      "pair": 39,
+      "registration_order": [
+        "ours",
+        "reference"
+      ],
+      "seeds": {
+        "server": 192777915645221,
+        "ours": 97764532105758,
+        "reference": 181507622137448
+      }
+    },
+    {
+      "game_number": 78,
+      "pair": 39,
+      "registration_order": [
+        "reference",
+        "ours"
+      ],
+      "seeds": {
+        "server": 192777915645221,
+        "ours": 97764532105758,
+        "reference": 181507622137448
+      }
+    },
+    {
+      "game_number": 79,
+      "pair": 40,
+      "registration_order": [
+        "ours",
+        "reference"
+      ],
+      "seeds": {
+        "server": 70260344038334,
+        "ours": 131925810815293,
+        "reference": 45261720574629
+      }
+    },
+    {
+      "game_number": 80,
+      "pair": 40,
+      "registration_order": [
+        "reference",
+        "ours"
+      ],
+      "seeds": {
+        "server": 70260344038334,
+        "ours": 131925810815293,
+        "reference": 45261720574629
+      }
+    },
+    {
+      "game_number": 81,
+      "pair": 41,
+      "registration_order": [
+        "ours",
+        "reference"
+      ],
+      "seeds": {
+        "server": 266963361681783,
+        "ours": 91957536687635,
+        "reference": 154875799157671
+      }
+    },
+    {
+      "game_number": 82,
+      "pair": 41,
+      "registration_order": [
+        "reference",
+        "ours"
+      ],
+      "seeds": {
+        "server": 266963361681783,
+        "ours": 91957536687635,
+        "reference": 154875799157671
+      }
+    },
+    {
+      "game_number": 83,
+      "pair": 42,
+      "registration_order": [
+        "ours",
+        "reference"
+      ],
+      "seeds": {
+        "server": 28159807765369,
+        "ours": 61640096531516,
+        "reference": 96870781556033
+      }
+    },
+    {
+      "game_number": 84,
+      "pair": 42,
+      "registration_order": [
+        "reference",
+        "ours"
+      ],
+      "seeds": {
+        "server": 28159807765369,
+        "ours": 61640096531516,
+        "reference": 96870781556033
+      }
+    },
+    {
+      "game_number": 85,
+      "pair": 43,
+      "registration_order": [
+        "ours",
+        "reference"
+      ],
+      "seeds": {
+        "server": 189412795638751,
+        "ours": 203238237284127,
+        "reference": 79881678324142
+      }
+    },
+    {
+      "game_number": 86,
+      "pair": 43,
+      "registration_order": [
+        "reference",
+        "ours"
+      ],
+      "seeds": {
+        "server": 189412795638751,
+        "ours": 203238237284127,
+        "reference": 79881678324142
+      }
+    },
+    {
+      "game_number": 87,
+      "pair": 44,
+      "registration_order": [
+        "ours",
+        "reference"
+      ],
+      "seeds": {
+        "server": 25335161920876,
+        "ours": 223983068788914,
+        "reference": 156017579134181
+      }
+    },
+    {
+      "game_number": 88,
+      "pair": 44,
+      "registration_order": [
+        "reference",
+        "ours"
+      ],
+      "seeds": {
+        "server": 25335161920876,
+        "ours": 223983068788914,
+        "reference": 156017579134181
+      }
+    },
+    {
+      "game_number": 89,
+      "pair": 45,
+      "registration_order": [
+        "ours",
+        "reference"
+      ],
+      "seeds": {
+        "server": 140792437547029,
+        "ours": 94292047174377,
+        "reference": 119522703092609
+      }
+    },
+    {
+      "game_number": 90,
+      "pair": 45,
+      "registration_order": [
+        "reference",
+        "ours"
+      ],
+      "seeds": {
+        "server": 140792437547029,
+        "ours": 94292047174377,
+        "reference": 119522703092609
+      }
+    },
+    {
+      "game_number": 91,
+      "pair": 46,
+      "registration_order": [
+        "ours",
+        "reference"
+      ],
+      "seeds": {
+        "server": 164327062650939,
+        "ours": 46181854848706,
+        "reference": 135633841770506
+      }
+    },
+    {
+      "game_number": 92,
+      "pair": 46,
+      "registration_order": [
+        "reference",
+        "ours"
+      ],
+      "seeds": {
+        "server": 164327062650939,
+        "ours": 46181854848706,
+        "reference": 135633841770506
+      }
+    },
+    {
+      "game_number": 93,
+      "pair": 47,
+      "registration_order": [
+        "ours",
+        "reference"
+      ],
+      "seeds": {
+        "server": 144553176561899,
+        "ours": 83830110357599,
+        "reference": 139249710878521
+      }
+    },
+    {
+      "game_number": 94,
+      "pair": 47,
+      "registration_order": [
+        "reference",
+        "ours"
+      ],
+      "seeds": {
+        "server": 144553176561899,
+        "ours": 83830110357599,
+        "reference": 139249710878521
+      }
+    },
+    {
+      "game_number": 95,
+      "pair": 48,
+      "registration_order": [
+        "ours",
+        "reference"
+      ],
+      "seeds": {
+        "server": 176043023950352,
+        "ours": 258839430437584,
+        "reference": 243513719021222
+      }
+    },
+    {
+      "game_number": 96,
+      "pair": 48,
+      "registration_order": [
+        "reference",
+        "ours"
+      ],
+      "seeds": {
+        "server": 176043023950352,
+        "ours": 258839430437584,
+        "reference": 243513719021222
+      }
+    },
+    {
+      "game_number": 97,
+      "pair": 49,
+      "registration_order": [
+        "ours",
+        "reference"
+      ],
+      "seeds": {
+        "server": 279625214655084,
+        "ours": 115090896352887,
+        "reference": 83636752297297
+      }
+    },
+    {
+      "game_number": 98,
+      "pair": 49,
+      "registration_order": [
+        "reference",
+        "ours"
+      ],
+      "seeds": {
+        "server": 279625214655084,
+        "ours": 115090896352887,
+        "reference": 83636752297297
+      }
+    },
+    {
+      "game_number": 99,
+      "pair": 50,
+      "registration_order": [
+        "ours",
+        "reference"
+      ],
+      "seeds": {
+        "server": 163554682780593,
+        "ours": 88580417215518,
+        "reference": 121964673420719
+      }
+    },
+    {
+      "game_number": 100,
+      "pair": 50,
+      "registration_order": [
+        "reference",
+        "ours"
+      ],
+      "seeds": {
+        "server": 163554682780593,
+        "ours": 88580417215518,
+        "reference": 121964673420719
+      }
+    }
+  ],
+  "reference_description": "User-provided unmodified BC-ref/0.9 course prototype",
+  "network": "actual loopback TCP",
+  "strategy": "strongest = multi_entropy",
+  "limits_seconds": {
+    "guess": 10,
+    "feedback": 10,
+    "commit": 10,
+    "reveal": 5,
+    "join": 60,
+    "batch_game_guard": 1500
+  },
+  "max_turns": 60
+}

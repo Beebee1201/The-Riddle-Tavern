@@ -1,0 +1,55 @@
+{"ts": 1797876415.568, "dir": "send", "peer": "server","msg":{"type": "HELLO", "protocol": "BC/1.0", "name": "TAVERN-AI", "team": "TEST", "kind": "ai", "software": "BC-ref/0.9"}}
+{"ts": 1797876415.569, "dir": "recv", "peer": "server","msg":{"type":"WELCOME","protocol":"BC/1.0","player_id":"p2","server":"BC-ref/0.9"}}
+{"ts": 1797876415.569, "dir": "recv", "peer": "server","msg":{"type":"LOBBY","players":[{"id":"p1","name":"REF-AI","team":"TEST","kind":"ai"},{"id":"p2","name":"TAVERN-AI","team":"TEST","kind":"ai"}],"min_players":2,"max_players":2}}
+{"ts": 1797876415.569, "dir": "recv", "peer": "server","msg":{"type":"GAME_START","game_id":"4be448b8501b","players":[{"id":"p1","name":"REF-AI","team":"TEST","kind":"ai"},{"id":"p2","name":"TAVERN-AI","team":"TEST","kind":"ai"}],"order":["p1","p2"],"rules":{"guess_timeout":10,"feedback_timeout":10,"commit_timeout":10,"reveal_timeout":5,"max_turns":60,"max_skips":3}}}
+{"ts": 1797876415.572, "dir": "send", "peer": "server","msg":{"type": "COMMIT", "commit": "4d9829a012de5feeb95a7ab064f3849e27f5a9bca9e50b58af53b2395ce203bb"}}
+{"ts": 1797876415.572, "dir": "recv", "peer": "server","msg":{"type":"COMMITS","order":["p1","p2"],"commits":{"p1":"528e5d68f9e4f3397f68f40d54e751c119ed9a3b17b356b9149f6c2c7f5bc031","p2":"4d9829a012de5feeb95a7ab064f3849e27f5a9bca9e50b58af53b2395ce203bb"}}}
+{"ts": 1797876415.573, "dir": "recv", "peer": "server","msg":{"type":"TURN","turn_id":1,"guesser":"p1","alive":["p1","p2"]}}
+{"ts": 1797876415.576, "dir": "recv", "peer": "server","msg":{"type":"GUESS_MADE","turn_id":1,"guesser":"p1","guess":"0453","responders":["p2"]}}
+{"ts": 1797876415.577, "dir": "send", "peer": "server","msg":{"type": "FEEDBACK", "turn_id": 1, "a": 0, "b": 2}}
+{"ts": 1797876415.581, "dir": "recv", "peer": "server","msg":{"type":"TURN_RESULT","turn_id":1,"guesser":"p1","guess":"0453","skipped":false,"results":[{"player":"p2","a":0,"b":2}],"eliminated":[],"forfeited":[],"disqualified":[]}}
+{"ts": 1797876415.581, "dir": "recv", "peer": "server","msg":{"type":"TURN","turn_id":2,"guesser":"p2","alive":["p1","p2"]}}
+{"ts": 1797876415.657, "dir": "send", "peer": "server","msg":{"type": "GUESS", "turn_id": 2, "guess": "7063"}}
+{"ts": 1797876415.657, "dir": "recv", "peer": "server","msg":{"type":"GUESS_MADE","turn_id":2,"guesser":"p2","guess":"7063","responders":["p1"]}}
+{"ts": 1797876415.664, "dir": "recv", "peer": "server","msg":{"type":"TURN_RESULT","turn_id":2,"guesser":"p2","guess":"7063","skipped":false,"results":[{"player":"p1","a":0,"b":2}],"eliminated":[],"forfeited":[],"disqualified":[]}}
+{"ts": 1797876415.669, "dir": "recv", "peer": "server","msg":{"type":"TURN","turn_id":3,"guesser":"p1","alive":["p1","p2"]}}
+{"ts": 1797876415.724, "dir": "recv", "peer": "server","msg":{"type":"GUESS_MADE","turn_id":3,"guesser":"p1","guess":"3924","responders":["p2"]}}
+{"ts": 1797876415.724, "dir": "send", "peer": "server","msg":{"type": "FEEDBACK", "turn_id": 3, "a": 0, "b": 1}}
+{"ts": 1797876415.726, "dir": "recv", "peer": "server","msg":{"type":"TURN_RESULT","turn_id":3,"guesser":"p1","guess":"3924","skipped":false,"results":[{"player":"p2","a":0,"b":1}],"eliminated":[],"forfeited":[],"disqualified":[]}}
+{"ts": 1797876415.726, "dir": "recv", "peer": "server","msg":{"type":"TURN","turn_id":4,"guesser":"p2","alive":["p1","p2"]}}
+{"ts": 1797876415.794, "dir": "send", "peer": "server","msg":{"type": "GUESS", "turn_id": 4, "guess": "8237"}}
+{"ts": 1797876415.794, "dir": "recv", "peer": "server","msg":{"type":"GUESS_MADE","turn_id":4,"guesser":"p2","guess":"8237","responders":["p1"]}}
+{"ts": 1797876415.796, "dir": "recv", "peer": "server","msg":{"type":"TURN_RESULT","turn_id":4,"guesser":"p2","guess":"8237","skipped":false,"results":[{"player":"p1","a":0,"b":1}],"eliminated":[],"forfeited":[],"disqualified":[]}}
+{"ts": 1797876415.797, "dir": "recv", "peer": "server","msg":{"type":"TURN","turn_id":5,"guesser":"p1","alive":["p1","p2"]}}
+{"ts": 1797876415.834, "dir": "recv", "peer": "server","msg":{"type":"GUESS_MADE","turn_id":5,"guesser":"p1","guess":"6740","responders":["p2"]}}
+{"ts": 1797876415.834, "dir": "send", "peer": "server","msg":{"type": "FEEDBACK", "turn_id": 5, "a": 0, "b": 0}}
+{"ts": 1797876415.835, "dir": "recv", "peer": "server","msg":{"type":"TURN_RESULT","turn_id":5,"guesser":"p1","guess":"6740","skipped":false,"results":[{"player":"p2","a":0,"b":0}],"eliminated":[],"forfeited":[],"disqualified":[]}}
+{"ts": 1797876415.835, "dir": "recv", "peer": "server","msg":{"type":"TURN","turn_id":6,"guesser":"p2","alive":["p1","p2"]}}
+{"ts": 1797876415.874, "dir": "send", "peer": "server","msg":{"type": "GUESS", "turn_id": 6, "guess": "0345"}}
+{"ts": 1797876415.875, "dir": "recv", "peer": "server","msg":{"type":"GUESS_MADE","turn_id":6,"guesser":"p2","guess":"0345","responders":["p1"]}}
+{"ts": 1797876415.875, "dir": "recv", "peer": "server","msg":{"type":"TURN_RESULT","turn_id":6,"guesser":"p2","guess":"0345","skipped":false,"results":[{"player":"p1","a":0,"b":1}],"eliminated":[],"forfeited":[],"disqualified":[]}}
+{"ts": 1797876415.876, "dir": "recv", "peer": "server","msg":{"type":"TURN","turn_id":7,"guesser":"p1","alive":["p1","p2"]}}
+{"ts": 1797876415.876, "dir": "recv", "peer": "server","msg":{"type":"GUESS_MADE","turn_id":7,"guesser":"p1","guess":"1385","responders":["p2"]}}
+{"ts": 1797876415.876, "dir": "send", "peer": "server","msg":{"type": "FEEDBACK", "turn_id": 7, "a": 2, "b": 2}}
+{"ts": 1797876415.876, "dir": "recv", "peer": "server","msg":{"type":"TURN_RESULT","turn_id":7,"guesser":"p1","guess":"1385","skipped":false,"results":[{"player":"p2","a":2,"b":2}],"eliminated":[],"forfeited":[],"disqualified":[]}}
+{"ts": 1797876415.876, "dir": "recv", "peer": "server","msg":{"type":"TURN","turn_id":8,"guesser":"p2","alive":["p1","p2"]}}
+{"ts": 1797876415.881, "dir": "send", "peer": "server","msg":{"type": "GUESS", "turn_id": 8, "guess": "1674"}}
+{"ts": 1797876415.882, "dir": "recv", "peer": "server","msg":{"type":"GUESS_MADE","turn_id":8,"guesser":"p2","guess":"1674","responders":["p1"]}}
+{"ts": 1797876415.882, "dir": "recv", "peer": "server","msg":{"type":"TURN_RESULT","turn_id":8,"guesser":"p2","guess":"1674","skipped":false,"results":[{"player":"p1","a":0,"b":2}],"eliminated":[],"forfeited":[],"disqualified":[]}}
+{"ts": 1797876415.882, "dir": "recv", "peer": "server","msg":{"type":"TURN","turn_id":9,"guesser":"p1","alive":["p1","p2"]}}
+{"ts": 1797876415.883, "dir": "recv", "peer": "server","msg":{"type":"GUESS_MADE","turn_id":9,"guesser":"p1","guess":"1835","responders":["p2"]}}
+{"ts": 1797876415.883, "dir": "send", "peer": "server","msg":{"type": "FEEDBACK", "turn_id": 9, "a": 1, "b": 3}}
+{"ts": 1797876415.883, "dir": "recv", "peer": "server","msg":{"type":"TURN_RESULT","turn_id":9,"guesser":"p1","guess":"1835","skipped":false,"results":[{"player":"p2","a":1,"b":3}],"eliminated":[],"forfeited":[],"disqualified":[]}}
+{"ts": 1797876415.883, "dir": "recv", "peer": "server","msg":{"type":"TURN","turn_id":10,"guesser":"p2","alive":["p1","p2"]}}
+{"ts": 1797876415.884, "dir": "send", "peer": "server","msg":{"type": "GUESS", "turn_id": 10, "guess": "2106"}}
+{"ts": 1797876415.884, "dir": "recv", "peer": "server","msg":{"type":"GUESS_MADE","turn_id":10,"guesser":"p2","guess":"2106","responders":["p1"]}}
+{"ts": 1797876415.885, "dir": "recv", "peer": "server","msg":{"type":"TURN_RESULT","turn_id":10,"guesser":"p2","guess":"2106","skipped":false,"results":[{"player":"p1","a":0,"b":2}],"eliminated":[],"forfeited":[],"disqualified":[]}}
+{"ts": 1797876415.885, "dir": "recv", "peer": "server","msg":{"type":"TURN","turn_id":11,"guesser":"p1","alive":["p1","p2"]}}
+{"ts": 1797876415.885, "dir": "recv", "peer": "server","msg":{"type":"GUESS_MADE","turn_id":11,"guesser":"p1","guess":"8315","responders":["p2"]}}
+{"ts": 1797876415.885, "dir": "send", "peer": "server","msg":{"type": "FEEDBACK", "turn_id": 11, "a": 4, "b": 0}}
+{"ts": 1797876415.886, "dir": "recv", "peer": "server","msg":{"type":"TURN_RESULT","turn_id":11,"guesser":"p1","guess":"8315","skipped":false,"results":[{"player":"p2","a":4,"b":0}],"eliminated":["p2"],"forfeited":[],"disqualified":[]}}
+{"ts": 1797876415.886, "dir": "recv", "peer": "server","msg":{"type":"REVEAL_REQUEST","reason":"ELIMINATED"}}
+{"ts": 1797876415.886, "dir": "send", "peer": "server","msg":{"type": "REVEAL", "secret": "8315", "salt": "499a2177a3edfc424991ab79ac9f111e"}}
+{"ts": 1797876415.886, "dir": "recv", "peer": "server","msg":{"type":"REVEALED","player":"p2","secret":"8315","salt":"499a2177a3edfc424991ab79ac9f111e","verdict":"OK","bad_turns":[]}}
+{"ts": 1797876415.886, "dir": "recv", "peer": "server","msg":{"type":"REVEALED","player":"p1","secret":"9710","salt":"b5b347670198ca8b0c823242d43603e2","verdict":"OK","bad_turns":[]}}
+{"ts": 1797876415.886, "dir": "recv", "peer": "server","msg":{"type":"GAME_OVER","game_id":"4be448b8501b","reason":"LAST_PLAYER","turns":11,"ranking":[{"player":"p1","status":"SURVIVOR","out_turn":null,"rank":1},{"player":"p2","status":"GUESSED","out_turn":11,"rank":2}]}}

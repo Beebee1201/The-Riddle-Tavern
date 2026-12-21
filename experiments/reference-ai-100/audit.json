@@ -1,0 +1,11 @@
+{
+  "games_audited": 100,
+  "reference_source_unchanged": true,
+  "all_source_snapshots_match": true,
+  "paired_secrets_match": true,
+  "first_player_counts": [
+    50,
+    50
+  ],
+  "win_rate_recomputed_from_server_logs": 0.57
+}

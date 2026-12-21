@@ -2,7 +2,8 @@
 
 The archive has no enclosing directory: README.md, bc.py and requirements.txt
 are at its root. It copies README bytes without producing a second README.
-Runtime logs and private workspace files are never used as packaging inputs.
+Only the selected reference experiment includes controlled game transcripts;
+other runtime logs and private workspace files are excluded.
 """
 from __future__ import annotations
 
@@ -26,12 +27,15 @@ TREES = {
     'ai-data': {'.json'},
     'tests': {'.py', '.mjs'},
     'deploy/oci': {'.py', '.md', '.conf', '.service', '.timer'},
+    # Only this controlled reference experiment includes raw game transcripts.
+    'experiments/reference-ai-100': {'.md', '.json', '.jsonl', '.csv', '.py', '.txt'},
 }
 TOOLS = (
     'verify.py', 'verify_logs.py', 'package_submission.py', 'demo_server.py',
     'fetch_avatar_assets.py', 'benchmark_ai.py', 'verify_ai_tcp.py',
     'audit_ai_results.py', 'train_secret_policy.py', 'benchmark_advanced_ai.py',
     'verify_advanced_ai_tcp.py', 'report_advanced_ai.py',
+    'benchmark_reference_ai.py',
 )
 REPORTS = (
     'experiments/AI.md',
@@ -97,7 +101,7 @@ def build_archive(output, root=ROOT):
         'format': 1,
         'readme_sha256': hashlib.sha256(payload['README.md']).hexdigest(),
         'files': {name:hashlib.sha256(data).hexdigest() for name,data in payload.items()},
-        'excluded_evidence': ['runtime logs', 'raw experiment games.jsonl',
+        'excluded_evidence': ['unselected runtime logs', 'unselected experiment games.jsonl',
                               'score-matrix.npy', 'depths.npz', 'private working files'],
         'note': 'See docs/FINAL_SUBMISSION.md for external evidence and rerun commands.',
     }

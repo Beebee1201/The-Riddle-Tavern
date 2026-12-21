@@ -18,7 +18,12 @@ class SubmissionPackageTests(unittest.TestCase):
                      'ai-data/secret-profile.json':'{}', 'web/index.html':'<html></html>',
                      'bcweb/app.py':'# app', 'web/.env':'TOKEN=private',
                      'web/asset.key':'private', 'logs/game.jsonl':'private',
-                     'tests/__pycache__/private.py':'private', 'experiments/raw.jsonl':'private'}
+                     'tests/__pycache__/private.py':'private', 'experiments/raw.jsonl':'private',
+                     'experiments/reference-ai-100/REPORT.md':'# Reference experiment',
+                     'experiments/reference-ai-100/server-logs/game.jsonl':'{}',
+                     'experiments/reference-ai-100/source/reference_bc.py':'# reference',
+                     'experiments/reference-ai-100/source/.env':'TOKEN=private',
+                     'experiments/reference-ai-100/source/secret.key':'private'}
             for name,text in files.items():
                 p=root/name
                 p.parent.mkdir(parents=True,exist_ok=True)
@@ -28,8 +33,13 @@ class SubmissionPackageTests(unittest.TestCase):
             with zipfile.ZipFile(output) as archive:
                 self.assertEqual(archive.read('README.md'),(root/'README.md').read_bytes())
                 self.assertTrue({'bc.py','README.md','LICENSE','requirements.txt'} <= set(archive.namelist()))
+                self.assertTrue({'experiments/reference-ai-100/REPORT.md',
+                                 'experiments/reference-ai-100/server-logs/game.jsonl',
+                                 'experiments/reference-ai-100/source/reference_bc.py'} <= set(archive.namelist()))
                 for name in ['web/.env','web/asset.key','logs/game.jsonl',
-                             'tests/__pycache__/private.py','experiments/raw.jsonl']:
+                             'tests/__pycache__/private.py','experiments/raw.jsonl',
+                             'experiments/reference-ai-100/source/.env',
+                             'experiments/reference-ai-100/source/secret.key']:
                     self.assertNotIn(name,archive.namelist())
                 manifest=json.loads(archive.read('SUBMISSION_CONTENTS.json'))
                 self.assertEqual(manifest['readme_sha256'],result['readme_sha256'])
