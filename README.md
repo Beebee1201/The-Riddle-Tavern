@@ -17,7 +17,6 @@
 | --- | --- |
 | `the-riddle-tavern-版本-play.zip` | 本機遊玩。包含啟動腳本、網頁素材及伺服器、真人與 AI 客戶端。已安裝 Python 的 Windows 使用者解壓後可執行 `start.bat`。macOS／Linux 依下方本機安裝說明啟動。 |
 | `the-riddle-tavern-版本-submission.zip` | 專題檢閱。另附課程自測、專案測試、日誌驗證工具、修改紀錄、部署範例與實驗摘要。 |
-| `SHA256SUMS.txt` | 核對兩個 ZIP 的 SHA-256。 |
 
 兩種 ZIP 均需自行安裝 Python。只想用瀏覽器遊玩，可以直接開啟 [線上酒館](https://riddle-tavern.duckdns.org/)。
 
