@@ -3,8 +3,8 @@
 [![線上遊玩](https://img.shields.io/badge/%E7%B6%B2%E9%A0%81-%E7%AB%8B%E5%8D%B3%E9%81%8A%E7%8E%A9-2E7D32)](https://riddle-tavern.duckdns.org/)
 [![版本下載](https://img.shields.io/badge/Release-%E4%B8%8B%E8%BC%89-8250DF)](https://github.com/Beebee1201/The-Riddle-Tavern/releases/latest)
 [![需要 Python 3.10 以上](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)](#本機版本安裝與選擇執行方式)
-[![網頁依賴 aiohttp 3.14.5](https://img.shields.io/badge/aiohttp-3.14.5-2C5BB4)](requirements.txt)
-[![通訊協定 BC/1.0](https://img.shields.io/badge/Protocol-BC%2F1.0-6D4C41)](#跨組客戶端相容性)
+![網頁依賴 aiohttp 3.14.5](https://img.shields.io/badge/aiohttp-3.14.5-2C5BB4)
+![通訊協定 BC/1.0](https://img.shields.io/badge/Protocol-BC%2F1.0-6D4C41)
 [![程式碼採用 MIT 授權](https://img.shields.io/badge/Code%20License-MIT-5C6BC0)](LICENSE)
 
 以像素酒館為主題的多人「幾 A 幾 B」遊戲。支援瀏覽器遊玩、獨立伺服器、真人客戶端與 AI，並使用課程的 BC/1.0 TCP 協定與其他組互通。
