@@ -97,12 +97,13 @@ def _reject_constant(name):
 
 def decode_line(raw: bytes):
     """回傳 (msg, err)。空白行回傳 (None, None)；格式錯誤回傳 (None, 'BAD_JSON')。"""
+    if not raw.endswith(b"\n"):
+        return None, "BAD_JSON"
     try:
         text = raw.decode("utf-8")
     except UnicodeDecodeError:
         return None, "BAD_JSON"
-    if text.endswith("\n"):
-        text = text[:-1]
+    text = text[:-1]
     if text.endswith("\r"):
         text = text[:-1]
     if text.strip() == "":
@@ -129,6 +130,52 @@ async def read_line(reader):
 def raw_message(raw):
     text = raw[:MAX_LINE].decode("utf-8", "replace")
     return {"raw": text + ("…[截斷]" if len(raw) > MAX_LINE else "")}
+
+
+class LogDirectoryConflict(OSError):
+    pass
+
+
+def open_log_file(folder, filename, *, player):
+    """讓同一目錄只保留一方的日誌。"""
+    folder = Path(folder)
+    folder.mkdir(parents=True, exist_ok=True)
+    path = folder / filename
+    conflict = f"伺服器與玩家日誌必須使用不同目錄（{folder}）。"
+
+    def check_directory():
+        for existing in folder.glob("*.jsonl"):
+            if existing == path:
+                continue
+            if re.fullmatch(r"[0-9]{8}-[0-9]{6}-[0-9a-f]{12}\.jsonl", existing.name):
+                is_player_log = False
+            elif re.fullmatch(r"[0-9]{8}-[0-9]{6}-(?:[0-9a-f]{8}|(?:human|ai)-[0-9a-f]{12})\.jsonl",
+                              existing.name):
+                is_player_log = True
+            else:
+                # 也辨識更名過的日誌。
+                try:
+                    with existing.open("rb") as stream:
+                        row = json.loads(stream.readline(65536))
+                except (FileNotFoundError, IsADirectoryError, ValueError, RecursionError):
+                    continue
+                if not isinstance(row, dict) or not isinstance(row.get("peer"), str):
+                    continue
+                is_player_log = row["peer"] == "server"
+            if is_player_log != player:
+                raise LogDirectoryConflict(conflict)
+
+    check_directory()
+    stream = path.open("x", encoding="utf-8")
+    # 兩個行程可能同時通過第一次檢查。建立可辨識的空檔後再檢查，
+    # 發現衝突就清除自己的空檔，避免雙方開始寫入。
+    try:
+        check_directory()
+    except OSError:
+        stream.close()
+        path.unlink()
+        raise
+    return stream
 
 
 def verify_reveal(commit, records, secret, salt):
@@ -498,9 +545,8 @@ class Server:
         self.players = {}
         self.next_id = 1                      # player_id 每局自 p1 起編
         self.game_id = uuid.uuid4().hex[:12]
-        os.makedirs(a.log_dir, exist_ok=True)
         stamp = time.strftime("%Y%m%d-%H%M%S")
-        self.logf = open(os.path.join(a.log_dir, f"{stamp}-{self.game_id}.jsonl"), "w", encoding="utf-8")
+        self.logf = open_log_file(a.log_dir, f"{stamp}-{self.game_id}.jsonl", player=False)
         self.manual_start = False
         self.say(f"大廳開放（game_id={self.game_id}），等待 {a.players} 位玩家")
         await self.spawn_bots()
@@ -590,7 +636,7 @@ class Server:
                     Q.cands = [s for s in Q.cands if score(guess, s) == (fa, fb)]
                     if not Q.cands:
                         dq.append(q)
-                    elif (fa, fb) == (4, 0):
+                    elif (fa, fb) == (4, 0) and Q.connected:
                         elim.append(q)
             for pid in alive:
                 if pid not in forf and pid not in elim and pid not in dq and not P[pid].connected:
@@ -742,11 +788,9 @@ class Client:
     def open_log(self, folder):
         if not folder:
             return
-        folder = Path(folder)
         try:
-            folder.mkdir(parents=True, exist_ok=True)
             name = f"{time.strftime('%Y%m%d-%H%M%S')}-{self.kind}-{secrets.token_hex(6)}.jsonl"
-            self.logf = (folder / name).open("x", encoding="utf-8")
+            self.logf = open_log_file(folder, name, player=True)
         except OSError as exc:
             self.log_warning(exc)
 
@@ -1186,7 +1230,10 @@ def main():
             ap.error("--players 必須介於 2 與 6")
         if not 0 <= args.bots <= args.players:
             ap.error("--bots 必須介於 0 與 --players")
-        asyncio.run(Server(args).serve())
+        try:
+            asyncio.run(Server(args).serve())
+        except LogDirectoryConflict as exc:
+            ap.error(str(exc))
     elif args.role == "client":
         asyncio.run(HumanClient(args).run())
     else:
