@@ -124,6 +124,27 @@ class CloudTests(unittest.IsolatedAsyncioTestCase):
         await asyncio.wait_for(wait_closed(), 4)
         self.assertIn(room2['port'], self.hub.rooms)
 
+    async def test_owner_closes_lobby_with_connected_players_and_bot(self):
+        owner = await self.player('G07-owner')
+        guest = await self.player('G07-guest')
+        room = await self.create(owner, '關房測試', players=4, bots=1)
+        for ws in (owner, guest):
+            await ws.send_json({'op': 'join', 'host': room['host'], 'port': room['port'], 'room_id': room['id']})
+            await until(ws, lambda d: d['event'] == 'protocol' and d['message']['type'] == 'WELCOME')
+        await until(owner, lambda d: d['event'] == 'host' and d['room'] and
+                    d['room']['phase'] == 'LOBBY' and len(d['room']['roster']) == 3)
+
+        await owner.send_json({'op': 'close_room'})
+        for ws in (owner, guest):
+            await until(ws, lambda d: d['event'] == 'connection' and not d['connected'])
+        await until(owner, lambda d: d['event'] == 'host' and d['room'] is None)
+        await until(owner, lambda d: d['event'] == 'left')
+        self.assertNotIn(room['port'], self.hub.rooms)
+        async with self.hub.http.get(f"{self.hub.directory_url}/rooms/{room['id']}") as response:
+            self.assertEqual(response.status, 404)
+        new_room = await self.create(owner, '關房後重新開桌')
+        self.assertEqual(new_room['port'], room['port'])
+
     async def test_shared_avatars_walk_and_standard_tcp_player(self):
         owner = await self.player('G07-owner')
         guest = await self.player('G07-guest')

@@ -370,6 +370,7 @@ class Hub:
             raise ValueError("只有開房者能操作")
         if op == "close_room":
             await self.close_room()
+            peer.emit("left")
             return
         server = self.hosted
         if not server or server.phase != "LOBBY" or len(server.players) < 2:
@@ -443,14 +444,15 @@ class Hub:
 
     async def run_host(self, server, sock):
         try:
-            async with sock:
-                await server.run_game()
-                await asyncio.sleep(0.5)
+            await server.run_game()
+            await asyncio.sleep(0.5)
         except asyncio.CancelledError:
             raise
         except Exception as exc:
             self.broadcast("notice", level="error", text=f"房間錯誤：{exc}")
         finally:
+            # 停止接受新玩家。等既有連線結束的工作交給 close_room。
+            sock.close()
             self.host_changed.set()
 
     async def close_room(self):
@@ -459,16 +461,17 @@ class Hub:
         self.closing = True
         server = self.hosted
         try:
-            # 停止本局和監聽後，依序收掉玩家連線、AI 子行程、日誌和目錄項目。
+            # 先停止監聽和本局，再關閉玩家連線。Python 3.12 的 wait_closed 會等既有連線結束。
+            if self.host_socket:
+                self.host_socket.close()
             if self.host_task:
                 self.host_task.cancel()
                 with contextlib.suppress(asyncio.CancelledError):
                     await self.host_task
-            if self.host_socket:
-                self.host_socket.close()
-                await self.host_socket.wait_closed()
             for conn in list(server.conns):
                 conn.close()
+            if self.host_socket:
+                await self.host_socket.wait_closed()
             await server.reap_bots()
             if server.logf:
                 server.logf.close()
